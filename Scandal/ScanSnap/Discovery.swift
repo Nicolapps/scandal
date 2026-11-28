@@ -120,7 +120,7 @@ final class Heartbeat: @unchecked Sendable {
 
     init(scannerIP: String, hostIP: Bytes, hostMAC: Bytes) throws {
         // ScanSnap Home sends from 55264; any port works if that one is taken.
-        let socket = (try? UDPSocket(port: 55264)) ?? (try UDPSocket())
+        let socket = try (try? UDPSocket(port: 55264)) ?? UDPSocket()
         let packet = Discovery.probe(tag: "ssNR", flag: Discovery.heartbeatFlag, hostIP: hostIP, hostMAC: hostMAC,
                                      replyPort: socket.port, sequence: 1)
         let queue = DispatchQueue(label: "Scandal.heartbeat")

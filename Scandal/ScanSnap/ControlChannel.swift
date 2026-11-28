@@ -238,13 +238,13 @@ struct ControlChannel: Sendable {
             "icon_id": 9,
             "color_id": 2,
         ]
-        var users = connUser["users"] as? [[String: Any]] ?? []
-        if let index = users.firstIndex(where: { $0["host_id"] as? String == identity.hostID }) {
-            users[index] = me
+        var userList = connUser["users"] as? [[String: Any]] ?? []
+        if let index = userList.firstIndex(where: { $0["host_id"] as? String == identity.hostID }) {
+            userList[index] = me
         } else {
-            users.append(me)
+            userList.append(me)
         }
-        connUser["users"] = users
+        connUser["users"] = userList
         if connUser["select"] == nil {
             connUser["select"] = ["id": identity.hostID, "kind": 1] as [String: Any]
         }

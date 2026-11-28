@@ -272,10 +272,9 @@ final class AppModel {
         let processing = Task { [document] in
             for await sheet in sheets {
                 for jpeg in [sheet.front, sheet.back] {
-                    let processed = await Task.detached(priority: .userInitiated) {
+                    guard let processed = await Task.detached(priority: .userInitiated, operation: {
                         PageProcessor.process(jpeg, dpi: sheet.dpi, grayscale: grayscale)
-                    }.value
-                    guard let processed else { continue }
+                    }).value else { continue }
                     // Both sides are always scanned; blank ones (usually backs) are skipped.
                     let page = ScannedPage(image: processed, skipped: skipBlank && processed.isBlank)
                     document.append(page)

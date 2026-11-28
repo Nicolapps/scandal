@@ -219,8 +219,8 @@ final class ScanSnapDevice: @unchecked Sendable {
             try openSession(pairing: false)
             profile = try control.scanProfile(hostIP: hostIP)
         }
-        guard let profile, let channel else { throw ScanSnapError.rejected("the scan", 0) }
-        try control.selectProfile(profile.id)
+        guard let selected = profile, let channel else { throw ScanSnapError.rejected("the scan", 0) }
+        try control.selectProfile(selected.id)
 
         channel.stopPolling()
         do {

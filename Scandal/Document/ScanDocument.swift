@@ -94,8 +94,9 @@ final class ScanDocument {
             exportPages.append(ExportPage(image: page.image, quarterTurns: page.quarterTurns, text: text))
         }
         let title = title
+        let pages = exportPages
         return await Task.detached(priority: .userInitiated) {
-            PDFExporter.makePDF(pages: exportPages, title: title)
+            PDFExporter.makePDF(pages: pages, title: title)
         }.value
     }
 }
