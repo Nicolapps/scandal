@@ -44,7 +44,7 @@ struct ScanJob {
     static let areaHeight: UInt32 = 0x44DC
 
     /// D4 block of a gray/150 scan, byte-identical to the capture. Byte 13, 34–37 and 40 vary.
-    private static let modeTemplate = Bytes(hex: "00030101d000c18080808080800000000000000000000000000000000000003000100096009605810500000028d0000044dc04")! + Bytes(zeros: 30)
+    private static let modeTemplate = Bytes(hex: "00030101d000c18080808080800000000000000000000000000000000000003000100096009605810500000028d0000044dc04")! + Bytes(zeros: 29)
 
     let channel: ScsiChannel
     let settings: ScanSettings
