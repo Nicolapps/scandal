@@ -1,0 +1,78 @@
+# Scandal
+
+A small, native Mac and iPhone/iPad app for the **ScanSnap iX1600**. It connects to the scanner over Wi‑Fi, scans, and gives you a PDF. Nothing else.
+
+- **One button.** Put your pages in the feeder and press **Scan**, in the app or on the scanner's touch screen.
+- **Both sides, no blanks.** Every sheet is scanned on both sides, and blank pages are skipped automatically (you can bring them back).
+- **Clean pages.** Pages are cropped to the paper and turned upright.
+- **Searchable PDFs.** Text is recognized on the device, so you can search and copy it in the PDF.
+- **Scan more, then save.** Scanning again adds pages to the same document. Reorder, rotate, or delete pages, then save or share the PDF.
+
+## Building
+
+Requirements: Xcode 16 or later, macOS 14+ / iOS 17+.
+
+1. Open `Scandal.xcodeproj`.
+2. Select the **Scandal** target → **Signing & Capabilities** → choose your team.
+3. Run on **My Mac** or on your iPhone/iPad.
+
+On iPhone and iPad, allow **Local Network** access when asked; Scandal needs it to talk to the scanner.
+
+## First launch
+
+1. Make sure the scanner is on and on the same Wi‑Fi network, and **quit ScanSnap Home** on your other devices (the scanner hides from other apps while one is connected).
+2. Scandal finds the scanner. Tap it. Scandal adds itself to the scanner as a user called “Scandal on Mac” (or iPhone/iPad).
+3. On the scanner's touch screen, switch the user to that name. Scandal connects as soon as you do.
+
+If the scanner isn't found, use **Enter IP Address…**.
+
+## Settings
+
+Color or grayscale, quality (150/300/600 dpi), skipping blank pages, and text recognition. On the Mac it's in **Scandal → Settings** (⌘,); on iPhone and iPad it's the gear button.
+
+Keyboard shortcuts on the Mac: **⌘↩** scans, **⌘S** saves.
+
+## How it works
+
+The ScanSnap's Wi‑Fi protocol is proprietary and unencrypted. Scandal implements it from two independent reverse-engineering efforts on the iX1500, which shares its platform with the iX1600:
+
+- [elte0/scansnack](https://github.com/elte0/scansnack) (MIT): protocol write-up, packet captures of ScanSnap Home, and the reference for the scan sequence, parameter blocks, and page cropping.
+- [appositeit/panelbeater](https://github.com/appositeit/panelbeater): an independent write-up of the same protocol, used to cross-check it. No code was taken from it.
+
+Where the two disagree, Scandal follows the ScanSnap Home captures.
+
+| Port | Protocol | Purpose |
+|---|---|---|
+| 52217 | UDP | discovery and heartbeat |
+| 53218 | TCP | scan channel: SCSI commands, status polling, JPEG pages |
+| 53219 | TCP | control channel: registration, users/profiles (JSON) |
+| 55265 | UDP | the touch panel's Scan button |
+
+The code is in `Scandal/ScanSnap/`:
+
+- `Wire.swift`: framing (`u32 length | "ssNR" | …`).
+- `Discovery.swift`: finding the scanner (broadcasts plus a unicast sweep of the subnet), the heartbeat, and the Scan button.
+- `ControlChannel.swift`: registration, pairing, and profiles.
+- `ScsiChannel.swift` and `ScanJob.swift`: the scan sequence (`D5 D8 E9 D4 … E0 28… D6`).
+- `ScanSnapDevice.swift`: the session lifecycle, modeled on ScanSnap Home.
+
+Image processing (cropping, rotation, blank-page detection) is in `Scandal/Document/PageProcessor.swift`. The PDF export with invisible OCR text is in `PDFExporter.swift`.
+
+## Testing on the real scanner
+
+This was written without access to the hardware, so the first runs are the real test. What to check, roughly in order of how likely it is to need adjusting:
+
+1. **Discovery and pairing.** Does the scanner show up, and does “Scandal on Mac” appear in the user list on the touch screen after you tap it?
+2. **Connecting** once you've selected it on the panel. The window subtitle (Mac) or status screen shows the state.
+3. **A first scan at the default settings** (color, 300 dpi, the combination confirmed on the iX1500).
+4. **Page orientation and cropping.** On the iX1500, pages arrive upside down and with background around them. If pages come out wrong on the iX1600, look at `PageProcessor.process`.
+5. **Other color/quality combinations.** Grayscale/150 and color/600 are byte-for-byte from captures; the others are derived.
+6. **The Scan button on the touch screen** while the app is open.
+
+To see the raw protocol traffic, run a Debug build with the environment variable `SCANDAL_TRACE=1` (Product → Scheme → Edit Scheme → Run → Arguments). Frames are printed to the Xcode console.
+
+Things that can get in the way:
+
+- **ScanSnap Home** running on another device keeps the scanner busy. Quit it.
+- **A USB cable** makes the scanner refuse Wi‑Fi connections. Unplug it.
+- **Another user selected** on the touch screen: Scandal waits until you switch to it.

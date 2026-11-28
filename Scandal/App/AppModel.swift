@@ -1,0 +1,365 @@
+import Foundation
+import Network
+import Observation
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
+
+@MainActor
+@Observable
+final class AppModel {
+    enum Connection: Equatable {
+        case connecting
+        /// Paired, but another computer is selected on the scanner's touch panel.
+        case waitingForSelection
+        case ready
+        case unavailable(String)
+    }
+
+    enum SetupState: Equatable {
+        case idle
+        case pairing(ScannerInfo)
+        case failed(String)
+    }
+
+    /// The configured scanner; nil until setup is done.
+    private(set) var scanner: ScannerInfo?
+    private(set) var connection: Connection = .connecting
+    private(set) var setupState: SetupState = .idle
+    /// From the scanner's status; nil while unknown.
+    private(set) var feederEmpty: Bool?
+    private(set) var isScanning = false
+    private(set) var isStopping = false
+    private(set) var isPreparingPDF = false
+
+    let document: ScanDocument
+    let identity: HostIdentity
+
+    var alert: AlertMessage?
+    /// fileExporter state.
+    var isExporting = false
+    private(set) var exportFile: PDFFile?
+    /// A short confirmation after saving.
+    private(set) var savedConfirmation: SavedConfirmation?
+
+    struct AlertMessage: Identifiable, Equatable {
+        let id = UUID()
+        var title: String
+        var message: String
+    }
+
+    struct SavedConfirmation: Equatable {
+        let id = UUID()
+        var fileName: String
+        var url: URL?
+    }
+
+    @ObservationIgnored private var device: ScanSnapDevice?
+    @ObservationIgnored private var connectTask: Task<Void, Never>?
+    @ObservationIgnored private var isSuspended = false
+    @ObservationIgnored private let pathMonitor = NWPathMonitor()
+    @ObservationIgnored private var lastPathWasSatisfied = true
+
+    /// For the macOS app delegate, which releases the scanner on quit.
+    static private(set) weak var current: AppModel?
+
+    init() {
+        if let stored = Preferences.identity {
+            identity = stored
+        } else {
+            let fresh = HostIdentity.generate(name: Self.deviceDisplayName)
+            Preferences.identity = fresh
+            identity = fresh
+        }
+        scanner = Preferences.scanner
+        document = ScanDocument()
+        Self.current = self
+
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let satisfied = path.status == .satisfied
+            Task { @MainActor in self?.networkChanged(satisfied: satisfied) }
+        }
+        pathMonitor.start(queue: DispatchQueue(label: "Scandal.network"))
+
+        if scanner != nil { connect() }
+    }
+
+    static var deviceDisplayName: String {
+        #if os(macOS)
+        return "Scandal on Mac"
+        #else
+        return UIDevice.current.userInterfaceIdiom == .pad ? "Scandal on iPad" : "Scandal on iPhone"
+        #endif
+    }
+
+    var deviceKind: String {
+        #if os(macOS)
+        return "Mac"
+        #else
+        return UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        #endif
+    }
+
+    var canScan: Bool {
+        connection == .ready && !isScanning
+    }
+
+    // MARK: Connection
+
+    func connect() {
+        guard let scanner, !isSuspended else { return }
+        connectTask?.cancel()
+        if case .unavailable = connection { connection = .connecting }
+        connectTask = Task { [weak self] in
+            var failures = 0
+            var ip = scanner.ip
+            while !Task.isCancelled {
+                guard let self else { return }
+                let device = self.makeDevice(ip: ip)
+                do {
+                    try await device.connect()
+                    guard !Task.isCancelled else {
+                        await device.disconnect()
+                        return
+                    }
+                    self.device = device
+                    self.connection = .ready
+                    return
+                } catch ScanSnapError.notSelected {
+                    self.connection = .waitingForSelection
+                    try? await Task.sleep(for: .seconds(3))
+                } catch {
+                    failures += 1
+                    if failures >= 2 {
+                        self.connection = .unavailable((error as? ScanSnapError ?? .connectionLost).localizedDescription)
+                    }
+                    // The scanner may have a new address: look for it by serial number.
+                    if failures.isMultiple(of: 2), let found = await self.rediscover(scanner), found.ip != ip {
+                        ip = found.ip
+                        self.updateScanner(found)
+                        continue
+                    }
+                    try? await Task.sleep(for: .seconds(min(30, 2 << min(failures, 4))))
+                }
+            }
+        }
+    }
+
+    func retry() {
+        connection = .connecting
+        connect()
+    }
+
+    private func makeDevice(ip: String) -> ScanSnapDevice {
+        ScanSnapDevice(scannerIP: ip, identity: identity) { [weak self] event in
+            Task { @MainActor in self?.handle(event) }
+        }
+    }
+
+    private func handle(_ event: ScanSnapDevice.Event) {
+        switch event {
+        case .status(let status):
+            feederEmpty = status.feederEmpty
+        case .scanButtonPressed:
+            scan()
+        case .disconnected:
+            device = nil
+            feederEmpty = nil
+            connection = .connecting
+            connect()
+        }
+    }
+
+    private func rediscover(_ scanner: ScannerInfo) async -> ScannerInfo? {
+        let mac = identity.mac
+        let found = await Task.detached { Discovery.search(hostMAC: mac) }.value
+        return found.first { $0.id == scanner.id }
+    }
+
+    private func updateScanner(_ info: ScannerInfo) {
+        scanner = info
+        Preferences.scanner = info
+    }
+
+    private func networkChanged(satisfied: Bool) {
+        defer { lastPathWasSatisfied = satisfied }
+        guard satisfied, !lastPathWasSatisfied, device == nil, scanner != nil else { return }
+        connect()
+    }
+
+    /// iOS: the app went to the background. Release the scanner so other devices can use it.
+    func suspend() {
+        guard !isSuspended, !isScanning else { return }
+        isSuspended = true
+        connectTask?.cancel()
+        if let device {
+            self.device = nil
+            Task { await device.disconnect() }
+        }
+        connection = .connecting
+        feederEmpty = nil
+    }
+
+    func resume() {
+        guard isSuspended else { return }
+        isSuspended = false
+        connect()
+    }
+
+    /// macOS: the app is quitting.
+    func releaseScannerBeforeQuitting() {
+        connectTask?.cancel()
+        device?.disconnectBlocking()
+        device = nil
+    }
+
+    // MARK: Setup
+
+    func searchForScanners() async -> [ScannerInfo] {
+        let mac = identity.mac
+        return await Task.detached { Discovery.search(hostMAC: mac) }.value
+    }
+
+    func lookUpScanner(at ip: String) async -> ScannerInfo {
+        let mac = identity.mac
+        let info = await Task.detached { Discovery.probe(ip: ip, hostMAC: mac) }.value
+        return info ?? ScannerInfo(ip: ip, name: "", model: "ScanSnap", serial: "", mac: "")
+    }
+
+    /// Adds this device to the scanner, then connects (which waits until it's picked on the panel).
+    func setUp(_ info: ScannerInfo) async {
+        setupState = .pairing(info)
+        let device = makeDevice(ip: info.ip)
+        do {
+            try await device.pair()
+        } catch {
+            setupState = .failed((error as? ScanSnapError ?? .connectionLost).localizedDescription)
+            return
+        }
+        setupState = .idle
+        updateScanner(info)
+        connection = .connecting
+        connect()
+    }
+
+    func forgetScanner() {
+        connectTask?.cancel()
+        if let device {
+            Task { await device.disconnect() }
+        }
+        device = nil
+        scanner = nil
+        Preferences.scanner = nil
+        connection = .connecting
+        feederEmpty = nil
+        setupState = .idle
+    }
+
+    // MARK: Scanning
+
+    func scan() {
+        guard let device, canScan else { return }
+        isScanning = true
+        isStopping = false
+        let settings = Preferences.scanSettings
+        let skipBlank = Preferences.skipsBlankPages
+        let recognizeText = Preferences.recognizesText
+        let grayscale = settings.colorMode == .gray
+
+        let (sheets, continuation) = AsyncStream.makeStream(of: RawSheet.self)
+        // Pages are processed in order while the scanner keeps feeding.
+        let processing = Task { [document] in
+            for await sheet in sheets {
+                for jpeg in [sheet.front, sheet.back] {
+                    let processed = await Task.detached(priority: .userInitiated) {
+                        PageProcessor.process(jpeg, dpi: sheet.dpi, grayscale: grayscale)
+                    }.value
+                    guard let processed else { continue }
+                    // Both sides are always scanned; blank ones (usually backs) are skipped.
+                    let page = ScannedPage(image: processed, skipped: skipBlank && processed.isBlank)
+                    document.append(page)
+                    if recognizeText, !page.isSkipped { page.startTextRecognition() }
+                }
+            }
+        }
+
+        Task {
+            do {
+                _ = try await device.scan(settings: settings) { _ = continuation.yield($0) }
+            } catch let error as ScanSnapError {
+                report(error)
+            } catch {
+                report(.connectionLost)
+            }
+            continuation.finish()
+            await processing.value
+            isScanning = false
+            isStopping = false
+        }
+    }
+
+    func stopScanning() {
+        guard isScanning else { return }
+        isStopping = true
+        device?.stopScanning()
+    }
+
+    private func report(_ error: ScanSnapError) {
+        switch error {
+        case .noPaper:
+            alert = AlertMessage(title: "No Paper", message: "Put your document in the scanner’s feeder, then try again.")
+        case .paperJam, .doubleFeed, .coverOpen, .feedError:
+            alert = AlertMessage(title: "Scanning Stopped", message: error.localizedDescription)
+        default:
+            alert = AlertMessage(title: "Scan Failed", message: error.localizedDescription)
+        }
+    }
+
+    // MARK: Saving
+
+    func save() {
+        guard !document.includedPages.isEmpty, !isPreparingPDF else { return }
+        isPreparingPDF = true
+        Task {
+            let data = await document.makePDF(recognizeText: Preferences.recognizesText)
+            exportFile = PDFFile(data: data)
+            isPreparingPDF = false
+            isExporting = true
+        }
+    }
+
+    func exportFinished(_ result: Result<URL, Error>) {
+        exportFile = nil
+        switch result {
+        case .success(let url):
+            savedConfirmation = SavedConfirmation(fileName: url.lastPathComponent, url: url)
+            document.clear()
+            let id = savedConfirmation?.id
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                if savedConfirmation?.id == id { savedConfirmation = nil }
+            }
+        case .failure(let error):
+            if (error as NSError).code != NSUserCancelledError {
+                alert = AlertMessage(title: "Couldn’t Save", message: error.localizedDescription)
+            }
+        }
+    }
+
+    func dismissSavedConfirmation() {
+        savedConfirmation = nil
+    }
+
+    func discard() {
+        document.clear()
+    }
+
+    /// For sharing: builds the PDF on demand.
+    var shareablePDF: ShareablePDF {
+        let document = document
+        return ShareablePDF(title: document.title) {
+            await document.makePDF(recognizeText: Preferences.recognizesText)
+        }
+    }
+}
