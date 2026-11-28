@@ -13,10 +13,14 @@ A small, native Mac and iPhone/iPad app for the **ScanSnap iX1600**. It connects
 Requirements: Xcode 16 or later, macOS 14+ / iOS 17+.
 
 1. Open `Scandal.xcodeproj`.
-2. Select the **Scandal** target → **Signing & Capabilities** → choose your team.
+2. The team is preset to the one Let It Go uses; to use another, change it under the **Scandal** target → **Signing & Capabilities**.
 3. Run on **My Mac** or on your iPhone/iPad.
 
 On iPhone and iPad, allow **Local Network** access when asked; Scandal needs it to talk to the scanner.
+
+With [just](https://github.com/casey/just): `just run` builds and launches the Mac app, and `just build-ios` builds the iOS app for the simulator.
+
+Every push to `main` is built by CI and uploaded to TestFlight for iPhone, iPad and Mac. See [docs/ci-cd.md](docs/ci-cd.md) to set that up once (`just setup-testflight`).
 
 ## First launch
 
