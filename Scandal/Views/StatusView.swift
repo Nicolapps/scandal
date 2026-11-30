@@ -28,10 +28,11 @@ struct StatusView: View {
 
     private var home: some View {
         ZStack {
-            WaveBackground(center: UnitPoint(x: 0.5, y: 0.3), isPulsing: model.connection == .connecting)
+            WaveBackdrop()
             VStack(spacing: 0) {
                 ScannerPicture(model: model.scanner?.model, isDimmed: isUnavailable)
                     .frame(maxWidth: 280, minHeight: 80, maxHeight: 230)
+                    .background { WaveRings(isPulsing: model.connection == .connecting) }
                     .overlay(alignment: .bottomTrailing) {
                         if isUnavailable { unavailableBadge }
                     }

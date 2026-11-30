@@ -24,9 +24,10 @@ struct SetupView: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                WaveBackground(center: Self.center, isPulsing: scanners.isEmpty || isPairing)
+                WaveBackdrop()
 
                 deviceDisc
+                    .background { WaveRings(isPulsing: scanners.isEmpty || isPairing) }
                     .position(x: proxy.size.width * Self.center.x, y: proxy.size.height * Self.center.y)
 
                 ForEach(Array(scanners.prefix(Self.slots.count).enumerated()), id: \.element.id) { index, scanner in

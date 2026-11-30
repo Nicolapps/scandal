@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Concentric bands in shades of white spreading from one point, like the rings around a device in
-/// AirDrop. `isPulsing` sends a soft white ring outwards every few seconds (not with Reduce Motion).
-struct WaveBackground: View {
-    /// Where the rings are centered, as a fraction of the view's size.
-    var center = UnitPoint(x: 0.5, y: 0.36)
+/// Concentric bands in shades of white spreading from the view they're the background of, like
+/// the rings around a device in AirDrop. Use as `.background { WaveRings() }` on the device: the
+/// rings stay centered on it and reach past its frame. `isPulsing` sends a soft white ring
+/// outwards every few seconds (not with Reduce Motion).
+struct WaveRings: View {
     var isPulsing = false
+    /// How far the outermost band reaches from the center.
+    var reach: CGFloat = 1100
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,44 +16,34 @@ struct WaveBackground: View {
     private static let innerRadius: CGFloat = 52
 
     var body: some View {
-        GeometryReader { proxy in
-            let origin = CGPoint(x: proxy.size.width * center.x, y: proxy.size.height * center.y)
-            let reach = hypot(max(origin.x, proxy.size.width - origin.x), max(origin.y, proxy.size.height - origin.y)) + 40
-            ZStack {
-                ForEach((0..<Self.bandCount).reversed(), id: \.self) { index in
-                    let fraction = CGFloat(index + 1) / CGFloat(Self.bandCount)
-                    let radius = Self.innerRadius + (reach - Self.innerRadius) * pow(fraction, 1.35)
-                    Circle()
-                        .fill(bandColor(index))
-                        .overlay(Circle().strokeBorder(edgeColor, lineWidth: 1))
-                        .shadow(color: .black.opacity(colorScheme == .dark ? 0.25 : 0.035), radius: 7, y: 3)
-                        .frame(width: radius * 2, height: radius * 2)
-                        .position(origin)
-                }
-                if isPulsing && !reduceMotion {
-                    TimelineView(.animation) { timeline in
-                        let time = timeline.date.timeIntervalSinceReferenceDate
-                        ZStack {
-                            ForEach(0..<2, id: \.self) { ring in
-                                let phase = (time / 6 + Double(ring) / 2).truncatingRemainder(dividingBy: 1)
-                                Circle()
-                                    .strokeBorder(pulseColor, lineWidth: 2)
-                                    .frame(width: reach * 2 * phase, height: reach * 2 * phase)
-                                    .opacity(phase < 0.1 ? phase * 10 : 1 - phase)
-                                    .position(origin)
-                            }
+        ZStack {
+            ForEach((0..<Self.bandCount).reversed(), id: \.self) { index in
+                let fraction = CGFloat(index + 1) / CGFloat(Self.bandCount)
+                let radius = Self.innerRadius + (reach - Self.innerRadius) * pow(fraction, 1.35)
+                Circle()
+                    .fill(bandColor(index))
+                    .overlay(Circle().strokeBorder(edgeColor, lineWidth: 1))
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.25 : 0.035), radius: 7, y: 3)
+                    .frame(width: radius * 2, height: radius * 2)
+            }
+            if isPulsing && !reduceMotion {
+                TimelineView(.animation) { timeline in
+                    let time = timeline.date.timeIntervalSinceReferenceDate
+                    ZStack {
+                        ForEach(0..<2, id: \.self) { ring in
+                            let phase = (time / 6 + Double(ring) / 2).truncatingRemainder(dividingBy: 1)
+                            Circle()
+                                .strokeBorder(pulseColor, lineWidth: 2)
+                                .frame(width: reach * 2 * phase, height: reach * 2 * phase)
+                                .opacity(phase < 0.1 ? phase * 10 : 1 - phase)
                         }
                     }
                 }
             }
         }
-        .background(baseColor)
-        .ignoresSafeArea()
+        .frame(width: reach * 2, height: reach * 2)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-
-    private var baseColor: Color {
-        colorScheme == .dark ? Color(white: 0.06) : Color(white: 0.885)
     }
 
     private var edgeColor: Color {
@@ -66,6 +58,16 @@ struct WaveBackground: View {
     private func bandColor(_ index: Int) -> Color {
         let t = Double(index) / Double(Self.bandCount - 1)
         return colorScheme == .dark ? Color(white: 0.16 - 0.09 * t) : Color(white: 0.995 - 0.1 * t)
+    }
+}
+
+/// The color outside the outermost ring, filling the whole screen.
+struct WaveBackdrop: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        (colorScheme == .dark ? Color(white: 0.06) : Color(white: 0.885))
+            .ignoresSafeArea()
     }
 }
 
