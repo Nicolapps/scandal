@@ -31,6 +31,7 @@ final class ScanSnapDevice: @unchecked Sendable {
     private var generation = 0
     private let stopRequested = Atomic(false)
     private let lastStatus = Atomic<HardwareStatus?>(nil)
+    private var identification: ScsiChannel.Identification?
 
     private var control: ControlChannel { ControlChannel(scannerIP: scannerIP, identity: identity) }
 
@@ -67,6 +68,11 @@ final class ScanSnapDevice: @unchecked Sendable {
         _ = try? await perform { self.teardown(unregister: true) }
     }
 
+    /// What the scanner says about itself, for the diagnostics screen. Reads only.
+    func diagnostics() async throws -> ScannerDiagnostics {
+        try await perform { self.collectDiagnostics() }
+    }
+
     /// For app termination: releases the scanner, waiting at most a moment.
     func disconnectBlocking(timeout: TimeInterval = 1.5) {
         let done = DispatchSemaphore(value: 0)
@@ -93,12 +99,26 @@ final class ScanSnapDevice: @unchecked Sendable {
         }
     }
 
+    private func collectDiagnostics() -> ScannerDiagnostics {
+        var usersJSON: String?
+        if var users = try? control.users() {
+            // Profiles are long and not about the scanner itself.
+            if let profiles = users["profiles"] as? [Any] {
+                users["profiles"] = "\(profiles.count) profiles (omitted)"
+            }
+            if let data = try? JSONSerialization.data(withJSONObject: users, options: [.prettyPrinted, .sortedKeys]) {
+                usersJSON = String(decoding: data, as: UTF8.self)
+            }
+        }
+        return ScannerDiagnostics(identification: identification, deviceInfo: try? control.deviceInfo(), usersJSON: usersJSON)
+    }
+
     private func openSession(pairing: Bool) throws {
         teardown(unregister: false)
 
         let first = try ScsiChannel(scannerIP: scannerIP, mac: identity.mac)
         defer { first.close() }
-        try first.initialize()
+        identification = try first.initialize()
         first.startPolling(onStatus: { _ in }, onFailure: { _ in })
         hostIP = first.localAddress
         Log.info("Connecting from \(IPv4.string(hostIP)) (pairing: \(pairing))")

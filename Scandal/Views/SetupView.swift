@@ -1,54 +1,68 @@
 import SwiftUI
 
-/// First launch: find the scanner on the network and add this device to it.
+/// First launch: find the scanner on the network and add this device to it. Like AirDrop, this
+/// device sits in the middle of the rings and the scanners that answer appear around it.
 struct SetupView: View {
     @Environment(AppModel.self) private var model
     @State private var scanners: [ScannerInfo] = []
-    @State private var hasSearched = false
+    @State private var isShowingHelp = false
+    @State private var wantsAddressEntry = false
     @State private var isEnteringAddress = false
     @State private var address = ""
 
+    private static let center = UnitPoint(x: 0.5, y: 0.36)
+    /// Where found scanners sit on the rings, as fractions of the view.
+    private static let slots: [UnitPoint] = [
+        UnitPoint(x: 0.24, y: 0.15), UnitPoint(x: 0.76, y: 0.56),
+        UnitPoint(x: 0.76, y: 0.15), UnitPoint(x: 0.24, y: 0.56),
+    ]
+
+    private var isPairing: Bool {
+        if case .pairing = model.setupState { true } else { false }
+    }
+
     var body: some View {
-        VStack(spacing: 28) {
-            Spacer(minLength: 24)
+        GeometryReader { proxy in
+            ZStack {
+                WaveBackground(center: Self.center, isPulsing: scanners.isEmpty || isPairing)
 
-            Image(systemName: "scanner")
-                .font(.system(size: 64, weight: .thin))
-                .foregroundStyle(.tint)
-                .symbolRenderingMode(.hierarchical)
+                deviceDisc
+                    .position(x: proxy.size.width * Self.center.x, y: proxy.size.height * Self.center.y)
 
-            VStack(spacing: 8) {
-                Text("Connect Your ScanSnap")
-                    .font(.title.bold())
-                Text("Turn on your scanner and make sure it’s on the same Wi-Fi network as this \(model.deviceKind).")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-
-            Group {
-                if case .pairing(let scanner) = model.setupState {
-                    VStack(spacing: 12) {
-                        ProgressView()
-                        Text("Adding this \(model.deviceKind) to \(scanner.shortModel)…")
-                            .foregroundStyle(.secondary)
+                ForEach(Array(scanners.prefix(Self.slots.count).enumerated()), id: \.element.id) { index, scanner in
+                    ScannerDisc(scanner: scanner) {
+                        Task { await model.setUp(scanner) }
                     }
-                } else {
-                    scannerList
+                    .disabled(isPairing)
+                    .position(x: proxy.size.width * Self.slots[index].x, y: proxy.size.height * Self.slots[index].y)
+                    .transition(.scale.combined(with: .opacity))
                 }
-            }
-            .frame(minHeight: 120, alignment: .top)
 
-            Spacer(minLength: 24)
-
-            Button("Enter IP Address…") {
-                isEnteringAddress = true
+                VStack(spacing: 8) {
+                    Spacer()
+                    if isPairing {
+                        ProgressView()
+                            .padding(.bottom, 4)
+                    }
+                    Text(title)
+                        .font(.title.bold())
+                        .multilineTextAlignment(.center)
+                    if let subtitle {
+                        Text(subtitle)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    Button("Don’t See Your Scanner?") { isShowingHelp = true }
+                        .buttonStyle(.borderless)
+                        .disabled(isPairing)
+                        .padding(.top, 12)
+                }
+                .frame(maxWidth: 440)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 28)
             }
-            .buttonStyle(.borderless)
-            .disabled(isPairing)
         }
-        .padding(32)
-        .frame(maxWidth: 480)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.spring(duration: 0.5), value: scanners.map(\.id))
         .task(id: isPairing) {
             // Keep looking while this screen is shown: the scanner may still be waking up, and on
             // iOS the first search can happen before local network access is granted.
@@ -56,12 +70,20 @@ struct SetupView: View {
             while !Task.isCancelled {
                 let found = await model.searchForScanners()
                 if !Task.isCancelled {
-                    withAnimation {
-                        scanners = found
-                        hasSearched = true
-                    }
+                    scanners = found
                 }
                 try? await Task.sleep(for: .seconds(3))
+            }
+        }
+        .sheet(isPresented: $isShowingHelp, onDismiss: {
+            if wantsAddressEntry {
+                wantsAddressEntry = false
+                isEnteringAddress = true
+            }
+        }) {
+            SetupHelpView(deviceKind: model.deviceKind) {
+                wantsAddressEntry = true
+                isShowingHelp = false
             }
         }
         .alert("Enter IP Address", isPresented: $isEnteringAddress) {
@@ -76,80 +98,115 @@ struct SetupView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("If your scanner isn’t found automatically, enter the address shown in its Wi-Fi settings.")
+            Text("The address is shown in the scanner’s Wi-Fi settings, on its touch screen.")
         }
     }
 
-    private var isPairing: Bool {
-        if case .pairing = model.setupState { true } else { false }
+    private var title: String {
+        if case .pairing(let scanner) = model.setupState {
+            return "Adding This \(model.deviceKind) to \(scanner.shortModel)…"
+        }
+        return scanners.isEmpty ? "Looking for Your Scanner" : "Tap Your Scanner"
     }
 
-    @ViewBuilder
-    private var scannerList: some View {
-        VStack(spacing: 12) {
-            if scanners.isEmpty {
-                HStack(spacing: 10) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(hasSearched ? "Still looking…" : "Looking for scanners…")
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 8)
-                if hasSearched {
-                    Text("If ScanSnap Home is open on another device, quit it — the scanner hides while it’s in use.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(scanners) { scanner in
-                        Button {
-                            Task { await model.setUp(scanner) }
-                        } label: {
-                            ScannerRow(scanner: scanner)
-                        }
-                        .buttonStyle(.plain)
-                        if scanner.id != scanners.last?.id {
-                            Divider().padding(.leading, 56)
-                        }
-                    }
-                }
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
+    private var subtitle: String? {
+        if case .failed(let message) = model.setupState { return message }
+        guard scanners.isEmpty, !isPairing else { return nil }
+        return "Turn on your ScanSnap and make sure it’s on the same Wi-Fi network as this \(model.deviceKind)."
+    }
 
-            if case .failed(let message) = model.setupState {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading)
-            }
-        }
+    private var deviceDisc: some View {
+        Image(systemName: model.deviceSymbol)
+            .font(.system(size: 40, weight: .light))
+            .foregroundStyle(.primary)
+            .frame(width: 104, height: 104)
+            .background(.background, in: Circle())
+            .shadow(color: .black.opacity(0.08), radius: 14, y: 8)
+            .accessibilityLabel("This \(model.deviceKind)")
     }
 }
 
-private struct ScannerRow: View {
+/// A scanner that answered, on its white disc. Tapping it adds this device to it.
+private struct ScannerDisc: View {
     let scanner: ScannerInfo
+    let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "scanner.fill")
-                .font(.title2)
-                .foregroundStyle(.tint)
-                .frame(width: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(scanner.model.isEmpty ? "ScanSnap" : scanner.model)
-                    .font(.headline)
-                Text(scanner.name.isEmpty ? scanner.ip : "\(scanner.name) · \(scanner.ip)")
-                    .font(.subheadline)
+        Button(action: action) {
+            VStack(spacing: 4) {
+                ScannerPicture(model: scanner.model)
+                    .padding(16)
+                    .frame(width: 96, height: 96)
+                    .background(.background, in: Circle())
+                    .shadow(color: .black.opacity(0.1), radius: 14, y: 8)
+                    .padding(.bottom, 4)
+                Text(scanner.shortModel)
+                    .font(.subheadline.weight(.semibold))
+                Text(scanner.name.isEmpty ? scanner.ip : scanner.name)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            Spacer()
-            Text("Connect")
-                .foregroundStyle(.tint)
+            .frame(width: 130)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(scanner.model.isEmpty ? "ScanSnap" : scanner.model), \(scanner.ip)")
+        .accessibilityHint("Adds this device to the scanner.")
+    }
+}
+
+/// What to check when the scanner doesn't show up, and a way to enter its address.
+private struct SetupHelpView: View {
+    let deviceKind: String
+    let enterAddress: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HelpRow(symbol: "power", color: .green, text: "Turn the scanner on")
+                    HelpRow(symbol: "wifi", color: .blue, text: "Put it on the same Wi-Fi network as this \(deviceKind)")
+                    HelpRow(symbol: "desktopcomputer", color: .indigo, text: "Quit ScanSnap Home on your other devices")
+                    HelpRow(symbol: "cable.connector", color: .gray, text: "Unplug its USB cable")
+                }
+                Section {
+                    Button("Enter IP Address…", action: enterAddress)
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Can’t Find Your Scanner?")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        #if os(macOS)
+        .frame(width: 420, height: 340)
+        #endif
+    }
+}
+
+struct HelpRow: View {
+    let symbol: String
+    let color: Color
+    let text: String
+
+    var body: some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
     }
 }

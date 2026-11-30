@@ -15,41 +15,59 @@ struct SettingsForm: View {
     @AppStorage(Preferences.colorModeKey) private var colorMode = ColorMode.color
     @AppStorage(Preferences.resolutionKey) private var resolution = Resolution.high
     @AppStorage(Preferences.skipBlankPagesKey) private var skipBlankPages = true
-    @AppStorage(Preferences.recognizeTextKey) private var recognizeText = true
     @State private var isConfirmingForget = false
+    @State private var isShowingDiagnostics = false
 
     var body: some View {
         Form {
+            if let scanner = model.scanner {
+                Section {
+                    VStack(spacing: 4) {
+                        ScannerPicture(model: scanner.model)
+                            .frame(maxWidth: 200, maxHeight: 130)
+                        Text(scanner.shortModel)
+                            .font(.title3.bold())
+                        HStack(spacing: 6) {
+                            StatusDot(color: model.statusSummary.color)
+                            Text(model.statusSummary.text)
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+
             Section {
                 Picker("Color", selection: $colorMode) {
                     Text("Color").tag(ColorMode.color)
-                    Text("Grayscale").tag(ColorMode.gray)
+                    Text("Gray").tag(ColorMode.gray)
                 }
-                Picker("Quality", selection: $resolution) {
-                    Text("Standard").tag(Resolution.standard)
-                    Text("High").tag(Resolution.high)
-                    Text("Maximum").tag(Resolution.maximum)
+                Picker("Resolution", selection: $resolution) {
+                    Text("150").tag(Resolution.standard)
+                    Text("300").tag(Resolution.high)
+                    Text("600").tag(Resolution.maximum)
                 }
-            } footer: {
-                Text("Standard is 150 dpi, High is 300 dpi, and Maximum is 600 dpi. Higher quality makes larger files.")
-            }
-
-            Section {
                 Toggle("Skip Blank Pages", isOn: $skipBlankPages)
-                Toggle("Make Text Searchable", isOn: $recognizeText)
+            } header: {
+                Text("Scanning")
             } footer: {
-                Text("Text is recognized on this device, so you can search and copy it in the PDF.")
+                Text("Resolution is in dots per inch; higher makes larger files. Text in the PDF is always searchable: it’s recognized on this device.")
             }
+            .pickerStyle(.segmented)
 
             if let scanner = model.scanner {
-                Section("Scanner") {
+                Section("On the Scanner") {
+                    LabeledContent("Shown As", value: model.identity.name)
                     LabeledContent("Model", value: scanner.model.isEmpty ? "ScanSnap" : scanner.model)
                     if !scanner.name.isEmpty {
                         LabeledContent("Name", value: scanner.name)
                     }
                     LabeledContent("IP Address", value: scanner.ip)
-                    LabeledContent("Shown on Scanner As", value: model.identity.name)
-                    Button("Forget Scanner…", role: .destructive) { isConfirmingForget = true }
+                    Button("Scanner Diagnostics…") { isShowingDiagnostics = true }
+                    Button("Forget This Scanner…", role: .destructive) { isConfirmingForget = true }
                 }
             }
         }
@@ -57,6 +75,10 @@ struct SettingsForm: View {
             Button("Forget Scanner", role: .destructive) { model.forgetScanner() }
         } message: {
             Text("You can set it up again at any time.")
+        }
+        .sheet(isPresented: $isShowingDiagnostics) {
+            ScannerDiagnosticsView()
+                .environment(model)
         }
     }
 }

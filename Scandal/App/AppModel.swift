@@ -256,6 +256,32 @@ final class AppModel {
         setupState = .idle
     }
 
+    // MARK: Diagnostics
+
+    /// A text report of everything the scanner says about itself, for finding details Scandal
+    /// doesn't decode yet (such as the scanner's color).
+    func scannerDiagnostics() async -> String {
+        let scanner = self.scanner
+        let mac = identity.mac
+        let discoveryReply = await Task.detached { () -> Bytes? in
+            guard let scanner else { return nil }
+            return Discovery.probeReply(ip: scanner.ip, hostMAC: mac)?.data
+        }.value
+        var session: ScannerDiagnostics?
+        if let device {
+            session = try? await device.diagnostics()
+        }
+        return DiagnosticsReport.make(scanner: scanner, discoveryReply: discoveryReply, session: session,
+                                      appVersion: Self.appVersion)
+    }
+
+    private static var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (\(build))"
+    }
+
     // MARK: Scanning
 
     func scan() {

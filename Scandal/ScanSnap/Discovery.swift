@@ -97,6 +97,12 @@ enum Discovery {
     /// Probes a single address. Returns nil if nothing answers (which can also mean that another
     /// host holds a session with the scanner).
     static func probe(ip: String, hostMAC: Bytes, timeout: TimeInterval = 1.5) -> ScannerInfo? {
+        guard let reply = probeReply(ip: ip, hostMAC: hostMAC, timeout: timeout) else { return nil }
+        return parseReply(reply.data, from: reply.from)
+    }
+
+    /// Probes a single address and returns the raw reply (for the diagnostics screen and `probe`).
+    static func probeReply(ip: String, hostMAC: Bytes, timeout: TimeInterval = 1.5) -> (data: Bytes, from: String)? {
         guard let socket = try? UDPSocket() else { return nil }
         defer { socket.close() }
         let hostIP = LocalNetwork.current().first.map { IPv4.bytes($0.address) } ?? Bytes(zeros: 4)
@@ -105,7 +111,7 @@ enum Discovery {
         socket.send(packet, to: ip, port: port)
         while Date() < deadline {
             guard let reply = try? socket.receive(timeout: 0.2) else { continue }
-            if let info = parseReply(reply.data, from: reply.from) { return info }
+            if parseReply(reply.data, from: reply.from) != nil { return (reply.data, reply.from) }
         }
         return nil
     }
