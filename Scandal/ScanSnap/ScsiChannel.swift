@@ -116,12 +116,22 @@ final class ScsiChannel: @unchecked Sendable {
         return response
     }
 
+    /// The replies to the commands sent when connecting, kept as is for the diagnostics screen.
+    struct Identification: Sendable {
+        var inquiry: Bytes
+        var vpdF0: Bytes
+        var e7: Bytes
+        var status: Bytes
+    }
+
     /// First commands of ScanSnap Home on a fresh connection: INQUIRY, INQUIRY VPD f0, E7, C2.
-    func initialize() throws {
-        try checked([0x12, 0, 0, 0, 0x60, 0], inLength: 0x60)
-        try checked([0x12, 0x01, 0xF0, 0x00, 0x90, 0x00], inLength: 0x90)
-        try checked([0xE7, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x00], inLength: 0x0C)
-        _ = try hardwareStatus()
+    @discardableResult
+    func initialize() throws -> Identification {
+        let inquiry = try checked([0x12, 0, 0, 0, 0x60, 0], inLength: 0x60).data
+        let vpdF0 = try checked([0x12, 0x01, 0xF0, 0x00, 0x90, 0x00], inLength: 0x90).data
+        let e7 = try checked([0xE7, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x00], inLength: 0x0C).data
+        let status = try checked([0xC2, 0, 0, 0, 0, 0, 0, 0, 0x30, 0], inLength: 0x30).data
+        return Identification(inquiry: inquiry, vpdF0: vpdF0, e7: e7, status: status)
     }
 
     /// C2 hardware status (0x30 bytes). ScanSnap Home polls it every 250 ms while idle.

@@ -71,7 +71,12 @@ struct ControlChannel: Sendable {
     // MARK: Simple commands
 
     func deviceName() throws -> String {
-        try call(0x13).cString(16..<80)
+        try deviceInfo().cString(16..<80)
+    }
+
+    /// The whole 0x13 reply. Only the name is decoded; the rest is shown on the diagnostics screen.
+    func deviceInfo() throws -> Bytes {
+        try call(0x13)
     }
 
     /// Meaning unknown; replayed in the order ScanSnap Home uses it.

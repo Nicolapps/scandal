@@ -17,6 +17,7 @@ struct SettingsForm: View {
     @AppStorage(Preferences.skipBlankPagesKey) private var skipBlankPages = true
     @AppStorage(Preferences.recognizeTextKey) private var recognizeText = true
     @State private var isConfirmingForget = false
+    @State private var isShowingDiagnostics = false
 
     var body: some View {
         Form {
@@ -49,9 +50,14 @@ struct SettingsForm: View {
                     }
                     LabeledContent("IP Address", value: scanner.ip)
                     LabeledContent("Shown on Scanner As", value: model.identity.name)
+                    Button("Scanner Diagnostics…") { isShowingDiagnostics = true }
                     Button("Forget Scanner…", role: .destructive) { isConfirmingForget = true }
                 }
             }
+        }
+        .sheet(isPresented: $isShowingDiagnostics) {
+            ScannerDiagnosticsView()
+                .environment(model)
         }
         .confirmationDialog("Forget this scanner?", isPresented: $isConfirmingForget, titleVisibility: .visible) {
             Button("Forget Scanner", role: .destructive) { model.forgetScanner() }

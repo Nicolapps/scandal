@@ -73,6 +73,8 @@ This was written without access to the hardware, so the first runs are the real 
 5. **Other color/quality combinations.** Grayscale/150 and color/600 are byte-for-byte from captures; the others are derived.
 6. **The Scan button on the touch screen** while the app is open.
 
+To see everything the scanner reports about itself (its discovery reply, INQUIRY and VPD pages, and device info), open **Settings → Scanner Diagnostics…** while connected, then copy or share the report. Comparing reports from two scanners is how undecoded details, such as the body color, can be found.
+
 To see the raw protocol traffic, run a Debug build with the environment variable `SCANDAL_TRACE=1` (Product → Scheme → Edit Scheme → Run → Arguments). Frames are printed to the Xcode console.
 
 Things that can get in the way:
