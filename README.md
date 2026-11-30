@@ -3,7 +3,7 @@
 A small, native Mac and iPhone/iPad app for the **ScanSnap iX1600**. It connects to the scanner over Wi‑Fi, scans, and gives you a PDF. Nothing else.
 
 - **One button.** Put your pages in the feeder and press **Scan**, in the app or on the scanner's touch screen.
-- **Both sides, no blanks.** Every sheet is scanned on both sides, and blank pages are skipped automatically (you can bring them back).
+- **Both sides, no blanks.** Every sheet is scanned on both sides, and blank pages are skipped automatically.
 - **Clean pages.** Pages are cropped to the paper and turned upright.
 - **Searchable PDFs.** Text is recognized on the device, so you can search and copy it in the PDF.
 - **Scan more, then save.** Scanning again adds pages to the same document. Reorder, rotate, or delete pages, then save or share the PDF.
@@ -28,11 +28,11 @@ Every push to `main` is built by CI and uploaded to TestFlight for iPhone, iPad 
 2. Scandal finds the scanner. Tap it. Scandal adds itself to the scanner as a user called “Scandal on Mac” (or iPhone/iPad).
 3. On the scanner's touch screen, switch the user to that name. Scandal connects as soon as you do.
 
-If the scanner isn't found, use **Enter IP Address…**.
+If the scanner isn't found, tap **Don't See Your Scanner?** for things to check and **Enter IP Address…**.
 
 ## Settings
 
-Color or grayscale, quality (150/300/600 dpi), skipping blank pages, and text recognition. On the Mac it's in **Scandal → Settings** (⌘,); on iPhone and iPad it's the gear button.
+Color or gray and the resolution (150/300/600 dpi) are on the main screen, next to the scanner. Settings also has skipping blank pages and the scanner's details. On the Mac it's in **Scandal → Settings** (⌘,); on iPhone and iPad it's the gear button. Text is always recognized, so every PDF is searchable.
 
 Keyboard shortcuts on the Mac: **⌘↩** scans, **⌘S** saves.
 

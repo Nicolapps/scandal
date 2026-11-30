@@ -5,8 +5,6 @@ enum Preferences {
     static let colorModeKey = "colorMode"
     static let resolutionKey = "resolution"
     static let skipBlankPagesKey = "skipBlankPages"
-    static let recognizeTextKey = "recognizeText"
-    static let scannerColorKey = "scannerColor"
 
     private static let scannerKey = "scanner"
     private static let identityKey = "hostIdentity"
@@ -23,9 +21,8 @@ enum Preferences {
         UserDefaults.standard.object(forKey: skipBlankPagesKey) as? Bool ?? true
     }
 
-    static var recognizesText: Bool {
-        UserDefaults.standard.object(forKey: recognizeTextKey) as? Bool ?? true
-    }
+    /// Text is always recognized (on the device), so PDFs are searchable.
+    static var recognizesText: Bool { true }
 
     static var scanner: ScannerInfo? {
         get { load(scannerKey) }
