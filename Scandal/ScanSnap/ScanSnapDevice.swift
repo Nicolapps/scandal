@@ -32,6 +32,8 @@ final class ScanSnapDevice: @unchecked Sendable {
     private let stopRequested = Atomic(false)
     private let lastStatus = Atomic<HardwareStatus?>(nil)
     private var identification: ScsiChannel.Identification?
+    /// Set once 0x11 with flag 5 may have been sent, until `finishPairing` has run.
+    private var isInPairingState = false
 
     private var control: ControlChannel { ControlChannel(scannerIP: scannerIP, identity: identity) }
 
@@ -122,15 +124,12 @@ final class ScanSnapDevice: @unchecked Sendable {
         first.startPolling(onStatus: { _ in }, onFailure: { _ in })
         hostIP = first.localAddress
         Log.info("Connecting from \(IPv4.string(hostIP)) (pairing: \(pairing))")
-        do {
-            if pairing {
-                try control.beginPairing(hostIP: hostIP)
-            } else {
-                try control.connect(hostIP: hostIP)
-            }
-        } catch {
-            if pairing { control.finishPairing(hostIP: hostIP) }
-            throw error
+        if pairing {
+            // From here on the scanner may be in the pairing state, which `runPairing` must leave.
+            isInPairingState = true
+            try control.beginPairing(hostIP: hostIP)
+        } else {
+            try control.connect(hostIP: hostIP)
         }
         first.stopPolling()
         first.close()
@@ -215,15 +214,19 @@ final class ScanSnapDevice: @unchecked Sendable {
     }
 
     private func runPairing() throws {
-        try openSession(pairing: true)
-        defer { teardown(unregister: false) }
-        do {
-            try control.claim(hostIP: hostIP)
-        } catch {
-            control.finishPairing(hostIP: hostIP)
-            throw error
+        isInPairingState = false
+        defer {
+            // Always leave the pairing state, also when the session failed after entering it
+            // (e.g. while opening the second scan channel): otherwise the touch panel stays on
+            // "Processing" and the scanner refuses to connect until it's turned off.
+            if isInPairingState {
+                control.finishPairing(hostIP: hostIP)
+                isInPairingState = false
+            }
+            teardown(unregister: false)
         }
-        control.finishPairing(hostIP: hostIP)
+        try openSession(pairing: true)
+        try control.claim(hostIP: hostIP)
     }
 
     private func runScan(settings: ScanSettings, onSheet: @escaping @Sendable (RawSheet) -> Void) throws -> Int {

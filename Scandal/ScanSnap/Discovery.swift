@@ -54,8 +54,10 @@ enum Discovery {
         )
     }
 
-    /// Looks for scanners on all local networks. Blocking; takes about `duration` seconds.
-    static func search(hostMAC: Bytes, duration: TimeInterval = 2.5) -> [ScannerInfo] {
+    /// Looks for scanners on all local networks. Blocking; takes about `duration` seconds, or returns
+    /// early (with what was found so far) once `shouldStop` returns true.
+    static func search(hostMAC: Bytes, duration: TimeInterval = 2.5,
+                       shouldStop: () -> Bool = { false }) -> [ScannerInfo] {
         let networks = LocalNetwork.current()
         guard !networks.isEmpty, let socket = try? UDPSocket(broadcast: true) else { return [] }
         defer { socket.close() }
@@ -77,10 +79,11 @@ enum Discovery {
         }
 
         var found: [String: ScannerInfo] = [:]
+        guard !shouldStop() else { return [] }
         let start = Date()
         sweep()
         var resent = false
-        while Date().timeIntervalSince(start) < duration {
+        while Date().timeIntervalSince(start) < duration, !shouldStop() {
             // Sweep a second time halfway through, since UDP may drop packets.
             if !resent, Date().timeIntervalSince(start) > duration / 2 {
                 sweep()
