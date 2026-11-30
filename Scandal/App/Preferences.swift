@@ -6,6 +6,7 @@ enum Preferences {
     static let resolutionKey = "resolution"
     static let skipBlankPagesKey = "skipBlankPages"
     static let recognizeTextKey = "recognizeText"
+    static let scannerColorKey = "scannerColor"
 
     private static let scannerKey = "scanner"
     private static let identityKey = "hostIdentity"

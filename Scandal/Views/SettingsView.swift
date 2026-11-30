@@ -16,6 +16,7 @@ struct SettingsForm: View {
     @AppStorage(Preferences.resolutionKey) private var resolution = Resolution.high
     @AppStorage(Preferences.skipBlankPagesKey) private var skipBlankPages = true
     @AppStorage(Preferences.recognizeTextKey) private var recognizeText = true
+    @AppStorage(Preferences.scannerColorKey) private var scannerColor = ScannerColor.black
     @State private var isConfirmingForget = false
     @State private var isShowingDiagnostics = false
 
@@ -44,6 +45,16 @@ struct SettingsForm: View {
 
             if let scanner = model.scanner {
                 Section("Scanner") {
+                    Image(scanner.imageName(color: scannerColor))
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 160)
+                        .accessibilityHidden(true)
+                    Picker("Scanner Color", selection: $scannerColor) {
+                        ForEach(ScannerColor.allCases) { color in
+                            Text(color.title).tag(color)
+                        }
+                    }
                     LabeledContent("Model", value: scanner.model.isEmpty ? "ScanSnap" : scanner.model)
                     if !scanner.name.isEmpty {
                         LabeledContent("Name", value: scanner.name)
