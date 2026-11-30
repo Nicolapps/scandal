@@ -60,6 +60,8 @@ final class AppModel {
     @ObservationIgnored private var isSuspended = false
     @ObservationIgnored private let pathMonitor = NWPathMonitor()
     @ObservationIgnored private var lastPathWasSatisfied = true
+    /// Discovery sweeps in flight, each with the flag that stops it early.
+    @ObservationIgnored private var searches: [UUID: (task: Task<[ScannerInfo], Never>, stop: Atomic<Bool>)] = [:]
 
     /// For the macOS app delegate, which releases the scanner on quit.
     static private(set) weak var current: AppModel?
@@ -216,9 +218,27 @@ final class AppModel {
 
     // MARK: Setup
 
+    /// Sweeps the local networks for scanners. Stops early when the calling task is cancelled.
     func searchForScanners() async -> [ScannerInfo] {
+        if case .pairing = setupState { return [] }
         let mac = identity.mac
-        return await Task.detached { Discovery.search(hostMAC: mac) }.value
+        let stop = Atomic(false)
+        let task = Task.detached { Discovery.search(hostMAC: mac, shouldStop: { stop.value }) }
+        let id = UUID()
+        searches[id] = (task, stop)
+        defer { searches[id] = nil }
+        return await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            stop.value = true
+        }
+    }
+
+    /// Stops every discovery sweep and waits until none is sending probes anymore.
+    private func stopSearching() async {
+        let running = Array(searches.values)
+        for search in running { search.stop.value = true }
+        for search in running { _ = await search.task.value }
     }
 
     func lookUpScanner(at ip: String) async -> ScannerInfo {
@@ -229,13 +249,25 @@ final class AppModel {
 
     /// Adds this device to the scanner, then connects (which waits until it's picked on the panel).
     func setUp(_ info: ScannerInfo) async {
+        if case .pairing = setupState { return }
         setupState = .pairing(info)
+        // The scanner drops a session that is being set up when it receives discovery probes from
+        // the same host, so the setup screen's search must be over before pairing starts.
+        await stopSearching()
         let device = makeDevice(ip: info.ip)
-        do {
-            try await device.pair()
-        } catch {
-            setupState = .failed((error as? ScanSnapError ?? .connectionLost).localizedDescription)
-            return
+        var attempt = 1
+        while true {
+            do {
+                try await device.pair()
+                break
+            } catch let error as ScanSnapError where attempt < 2 && (error == .connectionLost || error == .timeout) {
+                // Pairing starts from scratch each time, so a dropped connection is worth one retry.
+                attempt += 1
+                try? await Task.sleep(for: .seconds(1))
+            } catch {
+                setupState = .failed((error as? ScanSnapError ?? .connectionLost).localizedDescription)
+                return
+            }
         }
         setupState = .idle
         updateScanner(info)

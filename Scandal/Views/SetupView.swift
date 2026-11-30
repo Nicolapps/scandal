@@ -5,6 +5,8 @@ import SwiftUI
 struct SetupView: View {
     @Environment(AppModel.self) private var model
     @State private var scanners: [ScannerInfo] = []
+    /// When each scanner last answered a search.
+    @State private var lastSeen: [String: Date] = [:]
     @State private var isShowingHelp = false
     @State private var wantsAddressEntry = false
     @State private var isEnteringAddress = false
@@ -70,7 +72,7 @@ struct SetupView: View {
             while !Task.isCancelled {
                 let found = await model.searchForScanners()
                 if !Task.isCancelled {
-                    scanners = found
+                    update(with: found)
                 }
                 try? await Task.sleep(for: .seconds(3))
             }
@@ -100,6 +102,21 @@ struct SetupView: View {
         } message: {
             Text("The address is shown in the scanner’s Wi-Fi settings, on its touch screen.")
         }
+    }
+
+    /// Keeps scanners in their places, and keeps showing one that stopped answering for a while:
+    /// after a session (such as a failed attempt to add this device) it ignores searches for up to
+    /// a minute and a half, and it should stay there to tap again.
+    private func update(with found: [ScannerInfo]) {
+        let now = Date()
+        for scanner in found { lastSeen[scanner.id] = now }
+        let updated: [ScannerInfo] = scanners.compactMap { shown in
+            if let fresh = found.first(where: { $0.id == shown.id }) { return fresh }
+            guard let seen = lastSeen[shown.id], now.timeIntervalSince(seen) < 120 else { return nil }
+            return shown
+        }
+        let new = found.filter { scanner in !updated.contains { $0.id == scanner.id } }
+        scanners = updated + new
     }
 
     private var title: String {
