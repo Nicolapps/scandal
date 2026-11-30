@@ -167,10 +167,10 @@ private struct SetupHelpView: View {
         NavigationStack {
             Form {
                 Section {
-                    HelpRow(symbol: "power", color: .green, text: "Turn the scanner on")
-                    HelpRow(symbol: "wifi", color: .blue, text: "Put it on the same Wi-Fi network as this \(deviceKind)")
-                    HelpRow(symbol: "desktopcomputer", color: .indigo, text: "Quit ScanSnap Home on your other devices")
-                    HelpRow(symbol: "cable.connector", color: .gray, text: "Unplug its USB cable")
+                    HelpRow(symbol: "power", color: .iconGreen, text: "Turn the scanner on")
+                    HelpRow(symbol: "wifi", color: .iconBlue, text: "Put it on the same Wi-Fi network as this \(deviceKind)")
+                    HelpRow(symbol: "desktopcomputer", color: .iconIndigo, text: "Quit ScanSnap Home on your other devices")
+                    HelpRow(symbol: "cable.connector", color: .iconGray, text: "Unplug its USB cable")
                 }
                 Section {
                     Button("Enter IP Address…", action: enterAddress)
@@ -183,7 +183,7 @@ private struct SetupHelpView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    DoneButton { dismiss() }
                 }
             }
         }

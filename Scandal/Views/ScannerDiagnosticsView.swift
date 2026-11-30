@@ -28,7 +28,7 @@ struct ScannerDiagnosticsView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    DoneButton { dismiss() }
                 }
                 if let report {
                     ToolbarItemGroup(placement: .primaryAction) {

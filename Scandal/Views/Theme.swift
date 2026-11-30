@@ -98,6 +98,28 @@ struct StatusDot: View {
     }
 }
 
+/// Closes a sheet. On iOS and macOS 26 it's the system's checkmark button.
+struct DoneButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            Button(role: .confirm, action: action)
+        } else {
+            Button("Done", action: action)
+        }
+    }
+}
+
+extension Color {
+    // Icon backgrounds that keep white symbols readable in light and dark mode. The system
+    // colors get lighter in dark mode, which washes the symbols out.
+    static let iconGreen = Color(red: 0.16, green: 0.60, blue: 0.28)
+    static let iconBlue = Color(red: 0.0, green: 0.45, blue: 0.95)
+    static let iconIndigo = Color(red: 0.34, green: 0.33, blue: 0.82)
+    static let iconGray = Color(white: 0.45)
+}
+
 extension View {
     /// Liquid Glass on iOS and macOS 26, a material capsule before.
     @ViewBuilder

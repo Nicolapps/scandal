@@ -146,13 +146,13 @@ struct StatusView: View {
                 .foregroundStyle(.secondary)
                 .padding(.leading, 16)
             VStack(alignment: .leading, spacing: 0) {
-                HelpRow(symbol: "power", color: .green, text: "Turn the scanner on")
+                HelpRow(symbol: "power", color: .iconGreen, text: "Turn the scanner on")
                     .padding(.horizontal, 16).padding(.vertical, 10)
                 Divider().padding(.leading, 58)
-                HelpRow(symbol: "desktopcomputer", color: .indigo, text: "Quit ScanSnap Home on other devices")
+                HelpRow(symbol: "desktopcomputer", color: .iconIndigo, text: "Quit ScanSnap Home on other devices")
                     .padding(.horizontal, 16).padding(.vertical, 10)
                 Divider().padding(.leading, 58)
-                HelpRow(symbol: "cable.connector", color: .gray, text: "Unplug its USB cable")
+                HelpRow(symbol: "cable.connector", color: .iconGray, text: "Unplug its USB cable")
                     .padding(.horizontal, 16).padding(.vertical, 10)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

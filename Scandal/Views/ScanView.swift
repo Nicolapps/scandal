@@ -38,7 +38,7 @@ struct ScanView: View {
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { isShowingSettings = false }
+                                DoneButton { isShowingSettings = false }
                             }
                         }
                 }
