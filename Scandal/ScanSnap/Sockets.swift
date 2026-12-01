@@ -6,8 +6,11 @@ import Foundation
 final class TCPSocket: @unchecked Sendable {
     private let lock = NSLock()
     private var fd: Int32
+    /// "host:port", for the log.
+    private let peer: String
 
     init(host: String, port: UInt16, connectTimeout: TimeInterval = 5, ioTimeout: TimeInterval = 30) throws {
+        peer = "\(host):\(port)"
         var address = try SocketAddress.make(host: host, port: port)
         let sock = Darwin.socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
         guard sock >= 0 else { throw ScanSnapError.connectionFailed(String(cString: strerror(errno))) }
@@ -27,6 +30,7 @@ final class TCPSocket: @unchecked Sendable {
         if result != 0 {
             guard errno == EINPROGRESS else {
                 let message = String(cString: strerror(errno))
+                Log.info("\(host):\(port): connect failed: \(message)")
                 Darwin.close(sock)
                 throw ScanSnapError.connectionFailed(message)
             }
@@ -36,6 +40,7 @@ final class TCPSocket: @unchecked Sendable {
             var length = socklen_t(MemoryLayout<Int32>.size)
             getsockopt(sock, SOL_SOCKET, SO_ERROR, &error, &length)
             guard ready > 0, error == 0 else {
+                Log.info("\(host):\(port): connect failed: \(ready == 0 ? "timed out" : String(cString: strerror(error)))")
                 Darwin.close(sock)
                 throw ready == 0 ? ScanSnapError.timeout : ScanSnapError.connectionFailed(String(cString: strerror(error)))
             }
@@ -62,8 +67,10 @@ final class TCPSocket: @unchecked Sendable {
                 Darwin.send(fd, buffer.baseAddress! + sent, bytes.count - sent, 0)
             }
             if n < 0 {
-                if errno == EINTR { continue }
-                throw (errno == EAGAIN || errno == EWOULDBLOCK) ? ScanSnapError.timeout : ScanSnapError.connectionLost
+                let code = errno
+                if code == EINTR { continue }
+                Log.info("\(peer): send failed after \(sent)/\(bytes.count) bytes: \(String(cString: strerror(code)))")
+                throw (code == EAGAIN || code == EWOULDBLOCK) ? ScanSnapError.timeout : ScanSnapError.connectionLost
             }
             sent += n
         }
@@ -76,10 +83,15 @@ final class TCPSocket: @unchecked Sendable {
             let n = buffer.withUnsafeMutableBytes { raw in
                 Darwin.recv(fd, raw.baseAddress! + received, count - received, 0)
             }
-            if n == 0 { throw ScanSnapError.connectionLost }
+            if n == 0 {
+                Log.info("\(peer): connection closed after \(received)/\(count) bytes")
+                throw ScanSnapError.connectionLost
+            }
             if n < 0 {
-                if errno == EINTR { continue }
-                throw (errno == EAGAIN || errno == EWOULDBLOCK) ? ScanSnapError.timeout : ScanSnapError.connectionLost
+                let code = errno
+                if code == EINTR { continue }
+                Log.info("\(peer): receive failed after \(received)/\(count) bytes: \(String(cString: strerror(code)))")
+                throw (code == EAGAIN || code == EWOULDBLOCK) ? ScanSnapError.timeout : ScanSnapError.connectionLost
             }
             received += n
         }

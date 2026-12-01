@@ -58,7 +58,7 @@ struct ControlChannel: Sendable {
         let frame = Wire.clientFrame(command: command, mac: identity.mac, body: body, extra: extra)
         Log.trace(String(format: "→ ctl %02x", command), frame.slice(0..<min(frame.count, 104)))
         try socket.send(frame)
-        return try Wire.readFrame(from: socket)
+        return try Wire.readFrame(from: socket, label: String(format: "ctl %02x", command))
     }
 
     /// Our IPv4 address as seen on the route to the scanner.

@@ -8,6 +8,7 @@ struct SetupView: View {
     /// When each scanner last answered a search.
     @State private var lastSeen: [String: Date] = [:]
     @State private var isShowingHelp = false
+    @State private var isShowingDetails = false
     @State private var wantsAddressEntry = false
     @State private var isEnteringAddress = false
     @State private var address = ""
@@ -54,6 +55,11 @@ struct SetupView: View {
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
+                    if case .failed = model.setupState {
+                        Button("Show Details") { isShowingDetails = true }
+                            .buttonStyle(.borderless)
+                            .font(.footnote)
+                    }
                     Button("Don’t See Your Scanner?") { isShowingHelp = true }
                         .buttonStyle(.borderless)
                         .disabled(isPairing)
@@ -87,6 +93,9 @@ struct SetupView: View {
                 wantsAddressEntry = true
                 isShowingHelp = false
             }
+        }
+        .sheet(isPresented: $isShowingDetails) {
+            TranscriptView()
         }
         .alert("Enter IP Address", isPresented: $isEnteringAddress) {
             TextField("192.168.1.20", text: $address)

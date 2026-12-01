@@ -118,6 +118,7 @@ final class ScanSnapDevice: @unchecked Sendable {
     private func openSession(pairing: Bool) throws {
         teardown(unregister: false)
 
+        Log.info("Opening the first scan channel")
         let first = try ScsiChannel(scannerIP: scannerIP, mac: identity.mac)
         defer { first.close() }
         identification = try first.initialize()
@@ -136,6 +137,7 @@ final class ScanSnapDevice: @unchecked Sendable {
 
         // ScanSnap Home reconnects the scan channel after registering.
         Thread.sleep(forTimeInterval: 0.2)
+        Log.info("Opening the second scan channel")
         let channel = try ScsiChannel(scannerIP: scannerIP, mac: identity.mac)
         do {
             let status = try channel.hardwareStatus()
@@ -220,12 +222,14 @@ final class ScanSnapDevice: @unchecked Sendable {
             // (e.g. while opening the second scan channel): otherwise the touch panel stays on
             // "Processing" and the scanner refuses to connect until it's turned off.
             if isInPairingState {
+                Log.info("Leaving the pairing state")
                 control.finishPairing(hostIP: hostIP)
                 isInPairingState = false
             }
             teardown(unregister: false)
         }
         try openSession(pairing: true)
+        Log.info("Adding this device as a user with a profile")
         try control.claim(hostIP: hostIP)
     }
 

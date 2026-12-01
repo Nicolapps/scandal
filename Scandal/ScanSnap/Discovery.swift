@@ -211,4 +211,8 @@ final class Atomic<Value>: @unchecked Sendable {
         get { lock.withLock { storage } }
         set { lock.withLock { storage = newValue } }
     }
+
+    func mutate(_ change: (inout Value) -> Void) {
+        lock.withLock { change(&storage) }
+    }
 }
