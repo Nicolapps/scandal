@@ -79,6 +79,7 @@ struct ScannerPicture: View {
     var body: some View {
         Image(ScannerInfo.imageName(model: model))
             .resizable()
+            .interpolation(.high)
             .scaledToFit()
             .saturation(isDimmed ? 0 : 1)
             .opacity(isDimmed ? 0.5 : 1)

@@ -53,11 +53,6 @@ struct ScanView: View {
         } message: { alert in
             Text(alert.message)
         }
-        .confirmationDialog("Discard the scanned pages?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
-            Button("Discard \(document.includedPages.count == 1 ? "Page" : "\(document.includedPages.count) Pages")", role: .destructive) {
-                model.discard()
-            }
-        }
         .sheet(item: $previewPage) { page in
             PagePreview(page: page)
         }
@@ -102,8 +97,7 @@ struct ScanView: View {
                 ShareLink(item: model.shareablePDF, preview: SharePreview(document.title, icon: Image(systemName: "doc.richtext")))
                     .disabled(!canSave)
                     .help("Share as PDF")
-                Button("Discard", systemImage: "trash") { isConfirmingDiscard = true }
-                    .disabled(model.isScanning)
+                discardButton
                     .help("Discard the scanned pages")
                 Button("Save PDF…") { model.save() }
                     .buttonStyle(.borderedProminent)
@@ -117,26 +111,29 @@ struct ScanView: View {
         }
         if hasPages {
             ToolbarItem(placement: .principal) {
-                HStack(spacing: 6) {
-                    StatusDot(color: model.statusSummary.color)
-                    Text(model.scanner?.shortModel ?? "Scanner")
-                        .fontWeight(.semibold)
-                    Text(model.statusSummary.text)
-                        .foregroundStyle(.secondary)
-                }
-                .font(.subheadline)
-                .accessibilityElement(children: .combine)
+                ScannerStatusLabel()
             }
         }
         if !document.isEmpty {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 ShareLink(item: model.shareablePDF, preview: SharePreview(document.title, icon: Image(systemName: "doc.richtext")))
                     .disabled(!canSave)
-                Button("Discard", systemImage: "trash") { isConfirmingDiscard = true }
-                    .disabled(model.isScanning)
+                discardButton
             }
         }
         #endif
+    }
+
+    /// The dialog is attached to the button itself so that on iOS 26 it grows out of it instead
+    /// of appearing in the middle of the screen.
+    private var discardButton: some View {
+        Button("Discard", systemImage: "trash") { isConfirmingDiscard = true }
+            .disabled(model.isScanning)
+            .confirmationDialog("Discard the scanned pages?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+                Button("Discard \(document.includedPages.count == 1 ? "Page" : "\(document.includedPages.count) Pages")", role: .destructive) {
+                    model.discard()
+                }
+            }
     }
 
     // MARK: iOS bottom bar

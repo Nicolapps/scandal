@@ -5,7 +5,8 @@ struct StatusView: View {
     @Environment(AppModel.self) private var model
     @AppStorage(Preferences.colorModeKey) private var colorMode = ColorMode.color
     @AppStorage(Preferences.resolutionKey) private var resolution = Resolution.high
-    @State private var isConfirmingForget = false
+    @State private var nearbyScanners: [ScannerInfo] = []
+    @StateObject private var wifi = WiFiNetwork()
 
     private var isUnavailable: Bool {
         if case .unavailable = model.connection { true } else { false }
@@ -18,11 +19,6 @@ struct StatusView: View {
             } else {
                 home
             }
-        }
-        .confirmationDialog("Use a different scanner?", isPresented: $isConfirmingForget, titleVisibility: .visible) {
-            Button("Forget \(model.scanner?.shortModel ?? "Scanner")", role: .destructive) { model.forgetScanner() }
-        } message: {
-            Text("Scandal forgets this scanner and looks for others.")
         }
     }
 
@@ -61,15 +57,29 @@ struct StatusView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 20)
         }
+        .task { await searchForOtherScanners() }
     }
 
     // MARK: Pieces
 
-    /// The scanner's name. A menu, so a different scanner can be set up.
+    /// The scanner's name. A menu listing the other scanners on the network, to switch to one.
     private var nameMenu: some View {
         Menu {
-            Button("Use a Different Scanner…", systemImage: "arrow.triangle.2.circlepath") {
-                isConfirmingForget = true
+            let others = otherScanners
+            if !others.isEmpty {
+                Section("Other Scanners") {
+                    ForEach(others) { scanner in
+                        Button {
+                            switchTo(scanner)
+                        } label: {
+                            Text(scanner.shortModel)
+                            Text(scanner.name.isEmpty ? scanner.ip : scanner.name)
+                        }
+                    }
+                }
+            }
+            Button("Find Other Scanners…", systemImage: "magnifyingglass") {
+                model.forgetScanner()
             }
         } label: {
             HStack(spacing: 7) {
@@ -93,6 +103,26 @@ struct StatusView: View {
         .accessibilityLabel("\(model.scanner?.model ?? "ScanSnap"), \(model.statusSummary.text)")
     }
 
+    private var otherScanners: [ScannerInfo] {
+        nearbyScanners.filter { $0.id != model.scanner?.id }
+    }
+
+    /// Adds this device to the other scanner; the setup screen shows the progress.
+    private func switchTo(_ scanner: ScannerInfo) {
+        model.forgetScanner()
+        Task { await model.setUp(scanner) }
+    }
+
+    /// Looks for other scanners while this screen is shown, not too often: the one in use is
+    /// connected and doesn't need it.
+    private func searchForOtherScanners() async {
+        while !Task.isCancelled {
+            let found = await model.searchForScanners()
+            if !Task.isCancelled, !found.isEmpty { nearbyScanners = found }
+            try? await Task.sleep(for: .seconds(20))
+        }
+    }
+
     private var unavailableBadge: some View {
         Image(systemName: "exclamationmark")
             .font(.headline.weight(.heavy))
@@ -108,18 +138,11 @@ struct StatusView: View {
     private var scanSettings: some View {
         VStack(spacing: 0) {
             settingRow("Color") {
-                Picker("Color", selection: $colorMode) {
-                    Text("Color").tag(ColorMode.color)
-                    Text("Gray").tag(ColorMode.gray)
-                }
+                ColorModePicker(selection: $colorMode)
             }
             Divider().padding(.leading, 16)
             settingRow("Resolution") {
-                Picker("Resolution", selection: $resolution) {
-                    Text("150").tag(Resolution.standard)
-                    Text("300").tag(Resolution.high)
-                    Text("600").tag(Resolution.maximum)
-                }
+                ResolutionPicker(selection: $resolution)
             }
         }
         .card()
@@ -131,12 +154,9 @@ struct StatusView: View {
             Text(title)
             Spacer()
             picker()
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .frame(height: 52)
     }
 
     private var thingsToTry: some View {
@@ -147,6 +167,9 @@ struct StatusView: View {
                 .padding(.leading, 16)
             VStack(alignment: .leading, spacing: 0) {
                 HelpRow(symbol: "power", color: .iconGreen, text: "Turn the scanner on")
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                Divider().padding(.leading, 58)
+                WiFiHelpRow(deviceKind: model.deviceKind, wifi: wifi)
                     .padding(.horizontal, 16).padding(.vertical, 10)
                 Divider().padding(.leading, 58)
                 HelpRow(symbol: "desktopcomputer", color: .iconIndigo, text: "Quit ScanSnap Home on other devices")
@@ -194,12 +217,12 @@ struct ChooseOnScannerView: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer(minLength: 16)
-            TouchPanelIllustration(highlightedName: model.identity.name)
+            TouchPanelIllustration(deviceName: model.identity.name)
             VStack(spacing: 8) {
                 Text("Pick “\(model.identity.name)”")
                     .font(.title2.bold())
                     .multilineTextAlignment(.center)
-                Text("On the scanner, tap the name at the top of the screen.")
+                Text("On the scanner’s screen, tap the round icon at the top left, then pick this \(model.deviceKind) in the list.")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
@@ -218,82 +241,6 @@ struct ChooseOnScannerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .confirmationDialog("Use a different scanner?", isPresented: $isConfirmingForget, titleVisibility: .visible) {
             Button("Forget \(model.scanner?.shortModel ?? "Scanner")", role: .destructive) { model.forgetScanner() }
-        }
-    }
-}
-
-/// The scanner's "Selecting a User" screen, drawn in its own colors, with this device picked.
-private struct TouchPanelIllustration: View {
-    let highlightedName: String
-
-    private static let blue = Color(red: 0.18, green: 0.51, blue: 0.86)
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.06)], startPoint: .top, endPoint: .bottom))
-                .shadow(color: .black.opacity(0.25), radius: 24, y: 14)
-            screen
-                .clipShape(RoundedRectangle(cornerRadius: 3))
-                .padding(9)
-                .background(Color.black, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-        }
-        .frame(width: 340, height: 250)
-        .environment(\.colorScheme, .light)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("The scanner’s Selecting a User screen, with “\(highlightedName)” picked")
-    }
-
-    private var screen: some View {
-        VStack(spacing: 0) {
-            Text("Selecting a User")
-                .font(.system(size: 12))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 25)
-                .background(Color(white: 0.4))
-            row(name: nil, color: Self.blue, isPicked: false)
-            row(name: highlightedName, color: Color(red: 0.79, green: 0.19, blue: 0.55), isPicked: true)
-            row(name: "All users", color: Color(white: 0.55), isPicked: false, isGroup: true)
-            Spacer(minLength: 0)
-        }
-        .frame(width: 300, height: 170)
-        .background(Color(white: 0.85))
-    }
-
-    /// One user. `name` nil stands for someone else's computer.
-    private func row(name: String?, color: Color, isPicked: Bool, isGroup: Bool = false) -> some View {
-        HStack(spacing: 9) {
-            Image(systemName: isGroup ? "person.2.fill" : "person.fill")
-                .font(.system(size: 10))
-                .foregroundStyle(isPicked ? color : Color.white)
-                .frame(width: 19, height: 19)
-                .background(isPicked ? Color.white : color, in: RoundedRectangle(cornerRadius: 3))
-            if let name {
-                Text(name)
-                    .font(.system(size: 12, weight: isPicked ? .semibold : .regular))
-                    .lineLimit(1)
-            } else {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(Color(white: 0.82))
-                    .frame(width: 90, height: 8)
-            }
-            Spacer(minLength: 0)
-        }
-        .foregroundStyle(isPicked ? Color.white : Color(white: 0.2))
-        .padding(.horizontal, 10)
-        .frame(height: 32)
-        .background(isPicked ? Self.blue : Color.white)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(Color(white: 0.78)).frame(height: 0.5)
-        }
-        .overlay(alignment: .trailing) {
-            if isPicked {
-                Circle()
-                    .fill(.white.opacity(0.4))
-                    .frame(width: 28, height: 28)
-                    .padding(.trailing, 70)
-            }
         }
     }
 }

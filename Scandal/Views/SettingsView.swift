@@ -1,5 +1,21 @@
 import SwiftUI
 
+/// The resolution, as a pop-up menu.
+struct ResolutionPicker: View {
+    @Binding var selection: Resolution
+
+    var body: some View {
+        Picker("Resolution", selection: $selection) {
+            ForEach(Resolution.allCases) { resolution in
+                Text("\(resolution.rawValue) dpi").tag(resolution)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+    }
+}
+
 /// macOS Settings window.
 struct SettingsView: View {
     var body: some View {
@@ -41,22 +57,22 @@ struct SettingsForm: View {
             }
 
             Section {
-                Picker("Color", selection: $colorMode) {
-                    Text("Color").tag(ColorMode.color)
-                    Text("Gray").tag(ColorMode.gray)
+                // The rows share the color picker's height, so they're all the same.
+                LabeledContent("Color") {
+                    ColorModePicker(selection: $colorMode)
                 }
-                Picker("Resolution", selection: $resolution) {
-                    Text("150").tag(Resolution.standard)
-                    Text("300").tag(Resolution.high)
-                    Text("600").tag(Resolution.maximum)
+                .frame(minHeight: ColorModePicker.height)
+                LabeledContent("Resolution") {
+                    ResolutionPicker(selection: $resolution)
                 }
+                .frame(minHeight: ColorModePicker.height)
                 Toggle("Skip Blank Pages", isOn: $skipBlankPages)
+                    .frame(minHeight: ColorModePicker.height)
             } header: {
                 Text("Scanning")
             } footer: {
-                Text("Resolution is in dots per inch; higher makes larger files. Text in the PDF is always searchable: it’s recognized on this device.")
+                Text("Higher resolution makes larger files. Text in the PDF is always searchable: it’s recognized on this device.")
             }
-            .pickerStyle(.segmented)
 
             if let scanner = model.scanner {
                 Section("On the Scanner") {

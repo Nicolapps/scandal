@@ -62,10 +62,12 @@ struct SetupView: View {
                             .buttonStyle(.borderless)
                             .font(.footnote)
                     }
-                    Button("Don’t See Your Scanner?") { isShowingHelp = true }
-                        .buttonStyle(.borderless)
-                        .disabled(isPairing)
-                        .padding(.top, 12)
+                    if !isPairing {
+                        Button("Don’t See Your Scanner?", systemImage: "questionmark.circle") { isShowingHelp = true }
+                            .labelStyle(.titleAndIcon)
+                            .buttonStyle(.borderless)
+                            .padding(.top, 12)
+                    }
                 }
                 .frame(maxWidth: 440)
                 .padding(.horizontal, 32)
@@ -193,27 +195,14 @@ private struct SetupHelpView: View {
     @ObservedObject var wifi: WiFiNetwork
     let enterAddress: () -> Void
     @Environment(\.dismiss) private var dismiss
-
-    private var wifiText: String {
-        if let network = wifi.name {
-            return "Put it on “\(network)”, the same Wi-Fi network as this \(deviceKind)"
-        }
-        return "Put it on the same Wi-Fi network as this \(deviceKind)"
-    }
+    @State private var contentHeight: CGFloat?
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     HelpRow(symbol: "power", color: .iconGreen, text: "Turn the scanner on")
-                    HStack {
-                        HelpRow(symbol: "wifi", color: .iconBlue, text: wifiText)
-                        if wifi.state == .canAsk {
-                            Spacer()
-                            Button("Show Name") { wifi.requestName() }
-                                .buttonStyle(.borderless)
-                        }
-                    }
+                    WiFiHelpRow(deviceKind: deviceKind, wifi: wifi)
                     HelpRow(symbol: "desktopcomputer", color: .iconIndigo, text: "Quit ScanSnap Home on your other devices")
                     HelpRow(symbol: "cable.connector", color: .iconGray, text: "Unplug its USB cable")
                 }
@@ -222,6 +211,9 @@ private struct SetupHelpView: View {
                 }
             }
             .formStyle(.grouped)
+            #if os(iOS)
+            .fitsSheetToContent($contentHeight)
+            #endif
             .navigationTitle("Can’t Find Your Scanner?")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -232,10 +224,56 @@ private struct SetupHelpView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        #if os(macOS)
+        #if os(iOS)
+        .presentationDetents(contentHeight.map { [.height($0)] } ?? [.medium, .large])
+        #else
         .frame(width: 420, height: 340)
         #endif
+    }
+}
+
+#if os(iOS)
+private extension View {
+    /// Reports the form's height, title bar included, so the sheet can be exactly that tall and
+    /// keep the same margin below the last section as on its sides.
+    @ViewBuilder
+    func fitsSheetToContent(_ height: Binding<CGFloat?>) -> some View {
+        if #available(iOS 18.0, *) {
+            onScrollGeometryChange(for: CGFloat.self) { geometry in
+                // The bottom inset is the home indicator's, which the sheet already makes room for.
+                geometry.contentSize.height + geometry.contentInsets.top
+            } action: { _, new in
+                height.wrappedValue = new
+            }
+        } else {
+            self
+        }
+    }
+}
+#endif
+
+/// The Wi-Fi step, with the network's name once known, or a button under it to look it up.
+struct WiFiHelpRow: View {
+    let deviceKind: String
+    @ObservedObject var wifi: WiFiNetwork
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                if let network = wifi.name {
+                    Text("Put it on “\(network)”, the same Wi-Fi network as this \(deviceKind)")
+                } else {
+                    Text("Put it on the same Wi-Fi network as this \(deviceKind)")
+                }
+                if wifi.state == .canAsk {
+                    Button("Which Wi-Fi Is This \(deviceKind) On?") { wifi.requestName() }
+                        .buttonStyle(.borderless)
+                        .font(.subheadline)
+                }
+            }
+        } icon: {
+            HelpIcon(symbol: "wifi", color: .iconBlue)
+        }
     }
 }
 
@@ -248,11 +286,20 @@ struct HelpRow: View {
         Label {
             Text(text)
         } icon: {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            HelpIcon(symbol: symbol, color: color)
         }
+    }
+}
+
+private struct HelpIcon: View {
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 30, height: 30)
+            .background(color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }

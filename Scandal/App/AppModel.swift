@@ -1,6 +1,9 @@
 import Foundation
 import Network
 import Observation
+#if os(macOS)
+import SystemConfiguration
+#endif
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -34,7 +37,8 @@ final class AppModel {
     private(set) var isPreparingPDF = false
 
     let document: ScanDocument
-    let identity: HostIdentity
+    /// Its name is what the scanner shows; it's refreshed from the device name on each pairing.
+    private(set) var identity: HostIdentity
 
     var alert: AlertMessage?
     /// fileExporter state.
@@ -87,12 +91,23 @@ final class AppModel {
         if scanner != nil { connect() }
     }
 
+    /// The name the scanner lists this device under: the device's own name, such as "John’s iPhone".
+    /// iOS only reveals it to apps with the user-assigned-device-name entitlement and otherwise
+    /// answers with just the model ("iPhone"), which is what the scanner shows until then.
     static var deviceDisplayName: String {
         #if os(macOS)
-        return "Scandal on Mac"
+        let name = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? Host.current().localizedName
         #else
-        return UIDevice.current.userInterfaceIdiom == .pad ? "Scandal on iPad" : "Scandal on iPhone"
+        let name: String? = UIDevice.current.name
         #endif
+        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+            #if os(macOS)
+            return "Mac"
+            #else
+            return UIDevice.current.model
+            #endif
+        }
+        return name
     }
 
     var deviceKind: String {
@@ -251,6 +266,12 @@ final class AppModel {
     func setUp(_ info: ScannerInfo) async {
         if case .pairing = setupState { return }
         setupState = .pairing(info)
+        // The name is only sent while pairing, so this is when it can follow a renamed device.
+        let name = String(Self.deviceDisplayName.prefix(30))
+        if identity.name != name {
+            identity.name = name
+            Preferences.identity = identity
+        }
         // The scanner drops a session that is being set up when it receives discovery probes from
         // the same host, so the setup screen's search must be over before pairing starts.
         await stopSearching()
