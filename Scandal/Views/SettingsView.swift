@@ -1,5 +1,21 @@
 import SwiftUI
 
+/// The resolution, as a pop-up menu.
+struct ResolutionPicker: View {
+    @Binding var selection: Resolution
+
+    var body: some View {
+        Picker("Resolution", selection: $selection) {
+            ForEach(Resolution.allCases) { resolution in
+                Text("\(resolution.rawValue) dpi").tag(resolution)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+    }
+}
+
 /// macOS Settings window.
 struct SettingsView: View {
     var body: some View {
@@ -41,22 +57,29 @@ struct SettingsForm: View {
             }
 
             Section {
-                Picker("Color", selection: $colorMode) {
-                    Text("Color").tag(ColorMode.color)
-                    Text("Gray").tag(ColorMode.gray)
+                // A plain stack rather than LabeledContent, which lines the label up with the
+                // control's text baseline; the swatches have none. A custom row gets more padding
+                // than the built-in ones, so some is taken back to keep the standard height, and
+                // the separator starts at the text like in the other rows.
+                HStack {
+                    Text("Color")
+                    Spacer()
+                    ColorModePicker(selection: $colorMode, isCompact: true)
                 }
+                .padding(.vertical, -4.5)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 Picker("Resolution", selection: $resolution) {
-                    Text("150").tag(Resolution.standard)
-                    Text("300").tag(Resolution.high)
-                    Text("600").tag(Resolution.maximum)
+                    ForEach(Resolution.allCases) { resolution in
+                        Text("\(resolution.rawValue) dpi").tag(resolution)
+                    }
                 }
+                .pickerStyle(.menu)
                 Toggle("Skip Blank Pages", isOn: $skipBlankPages)
             } header: {
                 Text("Scanning")
             } footer: {
-                Text("Resolution is in dots per inch; higher makes larger files. Text in the PDF is always searchable: it’s recognized on this device.")
+                Text("Higher resolution makes larger files. Text in the PDF is always searchable: it’s recognized on this device.")
             }
-            .pickerStyle(.segmented)
 
             if let scanner = model.scanner {
                 Section("On the Scanner") {

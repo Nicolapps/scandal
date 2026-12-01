@@ -1,6 +1,9 @@
 import Foundation
 import Network
 import Observation
+#if os(macOS)
+import SystemConfiguration
+#endif
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -34,7 +37,8 @@ final class AppModel {
     private(set) var isPreparingPDF = false
 
     let document: ScanDocument
-    let identity: HostIdentity
+    /// Its name is what the scanner shows; it's refreshed from the device name on each pairing.
+    private(set) var identity: HostIdentity
 
     var alert: AlertMessage?
     /// fileExporter state.
@@ -58,6 +62,10 @@ final class AppModel {
     @ObservationIgnored private var device: ScanSnapDevice?
     @ObservationIgnored private var connectTask: Task<Void, Never>?
     @ObservationIgnored private var isSuspended = false
+    /// Debug screenshots with a made-up scanner (see `ReviewDemo`): never connects.
+    @ObservationIgnored private var isDemo = false
+    /// Whether the autoplaying demo has picked the scanner.
+    @ObservationIgnored private var demoStarted = false
     @ObservationIgnored private let pathMonitor = NWPathMonitor()
     @ObservationIgnored private var lastPathWasSatisfied = true
     /// Discovery sweeps in flight, each with the flag that stops it early.
@@ -84,15 +92,42 @@ final class AppModel {
         }
         pathMonitor.start(queue: DispatchQueue(label: "Scandal.network"))
 
+        #if DEBUG
+        if let demo = ReviewDemo.current {
+            isDemo = true
+            identity.name = ReviewDemo.deviceName
+            switch demo {
+            case .setup: break
+            case .pick:
+                scanner = ReviewDemo.scanner
+                connection = .waitingForSelection
+            case .settings, .statusLabels:
+                scanner = ReviewDemo.scanner
+                connection = .ready
+            }
+            return
+        }
+        #endif
         if scanner != nil { connect() }
     }
 
+    /// The name the scanner lists this device under: the device's own name, such as "John’s iPhone".
+    /// iOS only reveals it to apps with the user-assigned-device-name entitlement and otherwise
+    /// answers with just the model ("iPhone"), which is what the scanner shows until then.
     static var deviceDisplayName: String {
         #if os(macOS)
-        return "Scandal on Mac"
+        let name = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? Host.current().localizedName
         #else
-        return UIDevice.current.userInterfaceIdiom == .pad ? "Scandal on iPad" : "Scandal on iPhone"
+        let name: String? = UIDevice.current.name
         #endif
+        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+            #if os(macOS)
+            return "Mac"
+            #else
+            return UIDevice.current.model
+            #endif
+        }
+        return name
     }
 
     var deviceKind: String {
@@ -110,7 +145,7 @@ final class AppModel {
     // MARK: Connection
 
     func connect() {
-        guard let scanner, !isSuspended else { return }
+        guard let scanner, !isSuspended, !isDemo else { return }
         connectTask?.cancel()
         if case .unavailable = connection { connection = .connecting }
         connectTask = Task { [weak self] in
@@ -221,6 +256,19 @@ final class AppModel {
     /// Sweeps the local networks for scanners. Stops early when the calling task is cancelled.
     func searchForScanners() async -> [ScannerInfo] {
         if case .pairing = setupState { return [] }
+        #if DEBUG
+        if isDemo {
+            try? await Task.sleep(for: .seconds(1.5))
+            if ReviewDemo.autoplay, !demoStarted {
+                demoStarted = true
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    await setUp(ReviewDemo.scanner)
+                }
+            }
+            return [ReviewDemo.scanner]
+        }
+        #endif
         let mac = identity.mac
         let stop = Atomic(false)
         let task = Task.detached { Discovery.search(hostMAC: mac, shouldStop: { stop.value }) }
@@ -251,6 +299,24 @@ final class AppModel {
     func setUp(_ info: ScannerInfo) async {
         if case .pairing = setupState { return }
         setupState = .pairing(info)
+        #if DEBUG
+        if isDemo {
+            // Pretend to add this device, then wait on the scanner, then be picked.
+            try? await Task.sleep(for: .seconds(3))
+            setupState = .idle
+            scanner = info
+            connection = .waitingForSelection
+            try? await Task.sleep(for: .seconds(ReviewDemo.pickSeconds))
+            if scanner == info { connection = .ready }
+            return
+        }
+        #endif
+        // The name is only sent while pairing, so this is when it can follow a renamed device.
+        let name = String(Self.deviceDisplayName.prefix(30))
+        if identity.name != name {
+            identity.name = name
+            Preferences.identity = identity
+        }
         // The scanner drops a session that is being set up when it receives discovery probes from
         // the same host, so the setup screen's search must be over before pairing starts.
         await stopSearching()
@@ -286,7 +352,7 @@ final class AppModel {
         }
         device = nil
         scanner = nil
-        Preferences.scanner = nil
+        if !isDemo { Preferences.scanner = nil }
         connection = .connecting
         feederEmpty = nil
         setupState = .idle

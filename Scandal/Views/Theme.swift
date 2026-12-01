@@ -79,6 +79,7 @@ struct ScannerPicture: View {
     var body: some View {
         Image(ScannerInfo.imageName(model: model))
             .resizable()
+            .interpolation(.high)
             .scaledToFit()
             .saturation(isDimmed ? 0 : 1)
             .opacity(isDimmed ? 0.5 : 1)
@@ -150,7 +151,7 @@ extension AppModel {
 
     /// What the scanner is doing, in a word or two, with its dot color.
     var statusSummary: (text: String, color: Color) {
-        if isScanning { return ("Scanning", .blue) }
+        if isScanning { return ("Scanning", .green) }
         switch connection {
         case .connecting: return ("Connecting…", .gray)
         case .waitingForSelection: return ("Waiting for you", .orange)
