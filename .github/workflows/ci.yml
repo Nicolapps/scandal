@@ -152,14 +152,16 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify --renderer github-actions
 
-      # The iOS app needs no entitlements (local network access is an Info.plist key, not an
-      # entitlement), but give the archive an ad-hoc signature like Let It Go's, so the export
-      # starts from a signed bundle; the export then re-signs it for the App Store.
+      # Give the archive an ad-hoc signature, so the export starts from a signed bundle; the
+      # export then re-signs it for the App Store and keeps these entitlements. The only one is
+      # Access Wi-Fi Information, for showing the network's name in setup (local network access
+      # is an Info.plist key, not an entitlement).
       - name: Sign locally
         run: |
           app="$ARCHIVE_PATH/Products/Applications/Scandal.app"
           test -d "$app"
-          codesign --force --sign - "$app"
+          codesign --force --sign - --entitlements Config/Scandal-iOS.entitlements "$app"
+          codesign -d --entitlements - "$app" | grep -F wifi-info
 
       # Automatic signing with the API key: Xcode uses the team's cloud-managed distribution
       # certificate and creates or updates the App Store provisioning profile itself, so no
@@ -279,8 +281,8 @@ jobs:
       # none, and the Mac App Store rejects an app without the App Sandbox. The project has no
       # entitlements file (the ENABLE_* build settings generate them at signing time), so write
       # the same ones here: the sandbox, the network (the scanner's TCP channels, and the UDP
-      # ports it sends discovery replies and Scan button presses to), and saving to a folder the
-      # user picks.
+      # ports it sends discovery replies and Scan button presses to), saving to a folder the
+      # user picks, and location (for the Wi-Fi network's name).
       - name: Add entitlements
         run: |
           app="$ARCHIVE_PATH/Products/Applications/Scandal.app"
@@ -291,6 +293,8 @@ jobs:
           plutil -insert 'com\.apple\.security\.network\.client' -bool YES "$entitlements"
           plutil -insert 'com\.apple\.security\.network\.server' -bool YES "$entitlements"
           plutil -insert 'com\.apple\.security\.files\.user-selected\.read-write' -bool YES "$entitlements"
+          # Location: macOS reveals the Wi-Fi network's name only to apps with location access.
+          plutil -insert 'com\.apple\.security\.personal-information\.location' -bool YES "$entitlements"
           plutil -p "$entitlements"
 
           codesign --force --sign - --entitlements "$entitlements" "$app"

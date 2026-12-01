@@ -29,7 +29,7 @@ struct PagePreview: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    DoneButton { dismiss() }
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button("Rotate Left", systemImage: "rotate.left") { page.quarterTurns -= 1 }

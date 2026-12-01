@@ -12,6 +12,7 @@ struct SetupView: View {
     @State private var wantsAddressEntry = false
     @State private var isEnteringAddress = false
     @State private var address = ""
+    @StateObject private var wifi = WiFiNetwork()
 
     private static let center = UnitPoint(x: 0.5, y: 0.36)
     /// Where found scanners sit on the rings, as fractions of the view.
@@ -27,9 +28,10 @@ struct SetupView: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                WaveBackground(center: Self.center, isPulsing: scanners.isEmpty || isPairing)
+                WaveBackdrop()
 
                 deviceDisc
+                    .background { WaveRings(isPulsing: scanners.isEmpty || isPairing) }
                     .position(x: proxy.size.width * Self.center.x, y: proxy.size.height * Self.center.y)
 
                 ForEach(Array(scanners.prefix(Self.slots.count).enumerated()), id: \.element.id) { index, scanner in
@@ -89,7 +91,7 @@ struct SetupView: View {
                 isEnteringAddress = true
             }
         }) {
-            SetupHelpView(deviceKind: model.deviceKind) {
+            SetupHelpView(deviceKind: model.deviceKind, wifi: wifi) {
                 wantsAddressEntry = true
                 isShowingHelp = false
             }
@@ -138,6 +140,9 @@ struct SetupView: View {
     private var subtitle: String? {
         if case .failed(let message) = model.setupState { return message }
         guard scanners.isEmpty, !isPairing else { return nil }
+        if let network = wifi.name {
+            return "Turn on your ScanSnap and make sure it’s on “\(network)”, the same Wi-Fi network as this \(model.deviceKind)."
+        }
         return "Turn on your ScanSnap and make sure it’s on the same Wi-Fi network as this \(model.deviceKind)."
     }
 
@@ -185,17 +190,32 @@ private struct ScannerDisc: View {
 /// What to check when the scanner doesn't show up, and a way to enter its address.
 private struct SetupHelpView: View {
     let deviceKind: String
+    @ObservedObject var wifi: WiFiNetwork
     let enterAddress: () -> Void
     @Environment(\.dismiss) private var dismiss
+
+    private var wifiText: String {
+        if let network = wifi.name {
+            return "Put it on “\(network)”, the same Wi-Fi network as this \(deviceKind)"
+        }
+        return "Put it on the same Wi-Fi network as this \(deviceKind)"
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    HelpRow(symbol: "power", color: .green, text: "Turn the scanner on")
-                    HelpRow(symbol: "wifi", color: .blue, text: "Put it on the same Wi-Fi network as this \(deviceKind)")
-                    HelpRow(symbol: "desktopcomputer", color: .indigo, text: "Quit ScanSnap Home on your other devices")
-                    HelpRow(symbol: "cable.connector", color: .gray, text: "Unplug its USB cable")
+                    HelpRow(symbol: "power", color: .iconGreen, text: "Turn the scanner on")
+                    HStack {
+                        HelpRow(symbol: "wifi", color: .iconBlue, text: wifiText)
+                        if wifi.state == .canAsk {
+                            Spacer()
+                            Button("Show Name") { wifi.requestName() }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                    HelpRow(symbol: "desktopcomputer", color: .iconIndigo, text: "Quit ScanSnap Home on your other devices")
+                    HelpRow(symbol: "cable.connector", color: .iconGray, text: "Unplug its USB cable")
                 }
                 Section {
                     Button("Enter IP Address…", action: enterAddress)
@@ -208,7 +228,7 @@ private struct SetupHelpView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    DoneButton { dismiss() }
                 }
             }
         }
