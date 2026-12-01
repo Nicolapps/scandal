@@ -54,7 +54,7 @@ enum DiagnosticsReport {
             section(&out, "INQUIRY VPD page f0")
             out.append(hexDump(id.vpdF0))
             section(&out, "E7")
-            out.append(hexDump(id.e7))
+            out.append(id.e7.isEmpty ? "Not sent (iX1500 only)" : hexDump(id.e7))
             section(&out, "C2 hardware status (when connecting)")
             out.append(hexDump(id.status))
         }

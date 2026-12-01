@@ -127,12 +127,19 @@ final class ScsiChannel: @unchecked Sendable {
         var status: Bytes
     }
 
-    /// First commands of ScanSnap Home on a fresh connection: INQUIRY, INQUIRY VPD f0, E7, C2.
+    /// First commands of ScanSnap Home on a fresh connection: INQUIRY, INQUIRY VPD f0, E7 (iX1500
+    /// only), C2.
     @discardableResult
     func initialize() throws -> Identification {
         let inquiry = try checked([0x12, 0, 0, 0, 0x60, 0], inLength: 0x60).data
         let vpdF0 = try checked([0x12, 0x01, 0xF0, 0x00, 0x90, 0x00], inLength: 0x90).data
-        let e7 = try checked([0xE7, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x00], inLength: 0x0C).data
+        // E7 comes from captures of an iX1500. An iX1600 answers it with CHECK CONDITION and then
+        // closes the connection on the REQUEST SENSE that follows, so other models don't get it.
+        // Its reply is only shown on the diagnostics screen.
+        var e7 = Bytes()
+        if inquiry.cString(16..<32).contains("iX1500") {
+            e7 = try checked([0xE7, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x00], inLength: 0x0C).data
+        }
         let status = try checked([0xC2, 0, 0, 0, 0, 0, 0, 0, 0x30, 0], inLength: 0x30).data
         return Identification(inquiry: inquiry, vpdF0: vpdF0, e7: e7, status: status)
     }
