@@ -28,7 +28,7 @@ Every push to `main` is built by CI and uploaded to TestFlight for iPhone, iPad 
 2. Scandal finds the scanner. Tap it. Scandal adds itself to the scanner as a user called “Scandal on Mac” (or iPhone/iPad).
 3. On the scanner's touch screen, switch the user to that name. Scandal connects as soon as you do.
 
-If the scanner isn't found, tap **Don't See Your Scanner?** for things to check and **Enter IP Address…**.
+If the scanner isn't found, tap **Don't See Your Scanner?** for things to check and **Enter IP Address…**. There, **Show Name** shows your Wi-Fi network's name: the system only reveals it to apps with location access, so Scandal asks for that then (and never uses the location itself).
 
 ## Settings
 
