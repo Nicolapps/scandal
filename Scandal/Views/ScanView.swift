@@ -60,6 +60,12 @@ struct ScanView: View {
         .onAppear {
             if ReviewDemo.current == .settings { isShowingSettings = true }
         }
+        .task(id: model.connection == .ready) {
+            // The autoplaying setup demo ends on Settings, where the device's name shows.
+            guard ReviewDemo.current == .setup, ReviewDemo.autoplay, model.connection == .ready else { return }
+            try? await Task.sleep(for: .seconds(2.5))
+            isShowingSettings = true
+        }
         #endif
     }
 

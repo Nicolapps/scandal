@@ -5,11 +5,16 @@ import Foundation
 /// show the device's name (for the user-assigned device name entitlement request) in the
 /// simulator. Nothing is saved and nothing connects.
 ///
-/// Launch with `-ReviewDemo pick` (the "Pick this device" screen), `-ReviewDemo settings` or
+/// Launch with `-ReviewDemo setup` (the whole setup, simulated; `-ReviewDemoPickSeconds 20` sets
+/// how long the "Pick this device" screen stays), `-ReviewDemo pick` (that screen alone),
+/// `-ReviewDemo settings` or
 /// `-ReviewDemo statusLabels` (every state of the toolbar's scanner status), and
 /// optionally `-ReviewDemoStep list` or `-ReviewDemoStep after` to hold the touch panel animation
 /// on one step.
 enum ReviewDemo: String {
+    /// The whole setup: the scanner shows up, tapping it "adds" this device, the "Pick this
+    /// device" screen plays, then the scanner is ready.
+    case setup
     case pick
     case settings
     /// Every state of the scanner status in the toolbar.
@@ -20,6 +25,19 @@ enum ReviewDemo: String {
 
     static var current: ReviewDemo? {
         UserDefaults.standard.string(forKey: "ReviewDemo").flatMap(ReviewDemo.init)
+    }
+
+    /// With `-ReviewDemoAutoplay YES`, the simulated setup plays by itself, for recording a
+    /// video: it picks the scanner, and opens Settings once the scanner is ready.
+    static var autoplay: Bool {
+        UserDefaults.standard.bool(forKey: "ReviewDemoAutoplay")
+    }
+
+    /// How long the simulated setup waits on the "Pick this device" screen: two plays of the
+    /// animation by default.
+    static var pickSeconds: Double {
+        let seconds = UserDefaults.standard.double(forKey: "ReviewDemoPickSeconds")
+        return seconds > 0 ? seconds : 14
     }
 
     /// The touch panel step to hold, if any.
