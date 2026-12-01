@@ -257,14 +257,18 @@ final class AppModel {
         let device = makeDevice(ip: info.ip)
         var attempt = 1
         while true {
+            Log.info("Adding this device to \(info.model) \(info.name) at \(info.ip) (attempt \(attempt))")
             do {
                 try await device.pair()
+                Log.info("Added")
                 break
             } catch let error as ScanSnapError where attempt < 2 && (error == .connectionLost || error == .timeout) {
                 // Pairing starts from scratch each time, so a dropped connection is worth one retry.
+                Log.info("Failed: \(error); trying again")
                 attempt += 1
                 try? await Task.sleep(for: .seconds(1))
             } catch {
+                Log.info("Failed: \(error)")
                 setupState = .failed((error as? ScanSnapError ?? .connectionLost).localizedDescription)
                 return
             }
@@ -303,8 +307,20 @@ final class AppModel {
         if let device {
             session = try? await device.diagnostics()
         }
-        return DiagnosticsReport.make(scanner: scanner, discoveryReply: discoveryReply, session: session,
-                                      appVersion: Self.appVersion)
+        let report = DiagnosticsReport.make(scanner: scanner, discoveryReply: discoveryReply, session: session,
+                                            appVersion: Self.appVersion)
+        return report + "\n\nLog\n\n" + Log.transcript
+    }
+
+    /// The log of what was said to the scanner, with enough context to make sense of it.
+    var transcript: String {
+        """
+        Scandal \(Self.appVersion), \(Self.deviceDisplayName)
+        Host ID \(identity.hostID), MAC \(identity.mac.hex)
+        Scanner: \(scanner.map { "\($0.model) \($0.name) at \($0.ip)" } ?? "none yet")
+
+        \(Log.transcript)
+        """
     }
 
     private static var appVersion: String {

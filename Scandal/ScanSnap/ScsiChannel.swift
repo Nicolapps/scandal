@@ -73,7 +73,8 @@ final class ScsiChannel: @unchecked Sendable {
 
     var localAddress: Bytes { hostIP }
 
-    func command(_ cdb: Bytes, out: Bytes = [], inLength: Int = 0) throws -> Response {
+    /// `quiet` leaves the exchange out of the log (for status polling).
+    func command(_ cdb: Bytes, out: Bytes = [], inLength: Int = 0, quiet: Bool = false) throws -> Response {
         precondition((6...16).contains(cdb.count))
         var body = Bytes()
         body.appendU32BE(UInt32(cdb.count))
@@ -84,9 +85,11 @@ final class ScsiChannel: @unchecked Sendable {
         body += out
         let frame = Wire.clientFrame(command: 1, mac: mac, body: body, extra: hostIP)
         return try queue.sync {
-            Log.trace("→ scsi \(cdb.hex)", frame.slice(0..<min(frame.count, 80)))
+            if !quiet {
+                Log.trace("→ scsi \(cdb.hex)", frame)
+            }
             try socket.send(frame)
-            let reply = try Wire.readFrame(from: socket)
+            let reply = try Wire.readFrame(from: socket, label: "scsi \(String(format: "%02x", cdb[0]))", quiet: quiet)
             guard reply.count >= 40 else {
                 throw ScanSnapError.protocolError("short SCSI reply")
             }
@@ -104,8 +107,8 @@ final class ScsiChannel: @unchecked Sendable {
 
     /// Runs a command; CHECK CONDITION becomes an error carrying the sense data.
     @discardableResult
-    func checked(_ cdb: Bytes, out: Bytes = [], inLength: Int = 0) throws -> Response {
-        let response = try command(cdb, out: out, inLength: inLength)
+    func checked(_ cdb: Bytes, out: Bytes = [], inLength: Int = 0, quiet: Bool = false) throws -> Response {
+        let response = try command(cdb, out: out, inLength: inLength, quiet: quiet)
         if response.status == Self.checkCondition {
             let sense = try requestSense()
             throw sense.error ?? .scsi(String(format: "command %02x failed", cdb[0]))
@@ -135,8 +138,8 @@ final class ScsiChannel: @unchecked Sendable {
     }
 
     /// C2 hardware status (0x30 bytes). ScanSnap Home polls it every 250 ms while idle.
-    func hardwareStatus() throws -> HardwareStatus {
-        HardwareStatus(try checked([0xC2, 0, 0, 0, 0, 0, 0, 0, 0x30, 0], inLength: 0x30).data)
+    func hardwareStatus(quiet: Bool = false) throws -> HardwareStatus {
+        HardwareStatus(try checked([0xC2, 0, 0, 0, 0, 0, 0, 0, 0x30, 0], inLength: 0x30, quiet: quiet).data)
     }
 
     /// Polls C2 in the background until `stopPolling()` or the first failure.
@@ -148,8 +151,9 @@ final class ScsiChannel: @unchecked Sendable {
         timer.setEventHandler { [weak self, weak timer] in
             guard let self, let timer, !timer.isCancelled else { return }
             do {
-                onStatus(try self.hardwareStatus())
+                onStatus(try self.hardwareStatus(quiet: true))
             } catch {
+                Log.info("Status polling stopped: \(error)")
                 timer.cancel()
                 onFailure(error)
             }

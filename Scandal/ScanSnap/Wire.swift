@@ -33,17 +33,20 @@ enum Wire {
         return frame
     }
 
-    static func readFrame(from socket: TCPSocket) throws -> Bytes {
+    static func readFrame(from socket: TCPSocket, label: String = "", quiet: Bool = false) throws -> Bytes {
         let head = try socket.receive(exactly: 8)
         let length = Int(head.u32BE(at: 0))
         guard head.slice(4..<8) == magic else {
+            Log.info("Unexpected frame start \(head.hex)")
             throw ScanSnapError.unsupportedScanner
         }
         guard length >= serverHeaderLength, length <= maxFrameLength else {
             throw ScanSnapError.protocolError("Unexpected frame length \(length)")
         }
         let rest = try socket.receive(exactly: length - 8)
-        Log.trace("←", head + rest.slice(0..<min(rest.count, 72)))
+        if !quiet {
+            Log.trace("← \(label)", head + rest.slice(0..<min(rest.count, 88)), length: length)
+        }
         return head + rest
     }
 
@@ -51,7 +54,7 @@ enum Wire {
     static func connect(to host: String, port: UInt16, ioTimeout: TimeInterval) throws -> TCPSocket {
         let socket = try TCPSocket(host: host, port: port, ioTimeout: ioTimeout)
         do {
-            let greeting = try readFrame(from: socket)
+            let greeting = try readFrame(from: socket, label: "greeting :\(port)")
             guard greeting.count == serverHeaderLength else {
                 throw ScanSnapError.protocolError("Unexpected greeting")
             }
@@ -125,6 +128,8 @@ enum ScanSnapError: LocalizedError, Equatable {
     }
 }
 
+/// What Scandal said to the scanner and what came back, kept in memory so that a failure can be
+/// shown and shared (the setup screen's Details). Frames are cut short; status polling is left out.
 enum Log {
     #if DEBUG
     static let isTracing = ProcessInfo.processInfo.environment["SCANDAL_TRACE"] != nil
@@ -132,14 +137,41 @@ enum Log {
     static let isTracing = false
     #endif
 
-    static func trace(_ direction: String, _ frame: Bytes) {
-        guard isTracing else { return }
-        print("[scanner] \(direction) \(frame.count) \(frame.hex)")
+    private static let maxLines = 2000
+    private static let start = Date()
+    private static let lines = Atomic<[String]>([])
+
+    /// `length` is the whole frame's, when `frame` is only its start.
+    static func trace(_ direction: String, _ frame: Bytes, length: Int? = nil) {
+        let line = "\(direction) \(length ?? frame.count) \(frame.slice(0..<min(frame.count, 96)).hex)"
+        record(line)
+        if isTracing {
+            print("[scanner] \(line)")
+        }
     }
 
     static func info(_ message: @autoclosure () -> String) {
+        let message = message()
+        record(message)
         #if DEBUG
-        print("[scanner] \(message())")
+        print("[scanner] \(message)")
         #endif
+    }
+
+    /// Everything recorded since launch (or since `clear()`), oldest first.
+    static var transcript: String {
+        lines.value.joined(separator: "\n")
+    }
+
+    static func clear() {
+        lines.value = []
+    }
+
+    private static func record(_ line: String) {
+        let stamped = String(format: "%8.3f ", Date().timeIntervalSince(start)) + line
+        lines.mutate { lines in
+            lines.append(stamped)
+            if lines.count > maxLines { lines.removeFirst(lines.count - maxLines) }
+        }
     }
 }
