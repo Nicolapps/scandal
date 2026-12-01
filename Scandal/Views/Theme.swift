@@ -151,7 +151,7 @@ extension AppModel {
 
     /// What the scanner is doing, in a word or two, with its dot color.
     var statusSummary: (text: String, color: Color) {
-        if isScanning { return ("Scanning", .blue) }
+        if isScanning { return ("Scanning", .green) }
         switch connection {
         case .connecting: return ("Connecting…", .gray)
         case .waitingForSelection: return ("Waiting for you", .orange)

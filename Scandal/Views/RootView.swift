@@ -6,11 +6,21 @@ struct RootView: View {
 
     var body: some View {
         Group {
+            #if DEBUG
+            if ReviewDemo.current == .statusLabels {
+                StatusLabelGallery()
+            } else if model.scanner == nil {
+                SetupView()
+            } else {
+                ScanView()
+            }
+            #else
             if model.scanner == nil {
                 SetupView()
             } else {
                 ScanView()
             }
+            #endif
         }
         .animation(.default, value: model.scanner == nil)
         #if os(iOS)

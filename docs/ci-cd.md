@@ -7,7 +7,7 @@ All automation lives in `.github/workflows`, set up the same way as in Let It Go
 | `ci.yml` | pull requests, pushes to `main`, manual dispatch | Debug builds of the Mac app and the iOS app (for the simulator, unsigned). On `main` and manual runs, once the build passes, the `testflight` and `testflight-macos` jobs upload Release builds of the iOS and Mac apps to App Store Connect for TestFlight. |
 | `workflow-lint.yml` | pull requests, pushes to `main` | Runs [actionlint](https://github.com/rhysd/actionlint) and [zizmor](https://docs.zizmor.sh) against the workflows themselves. |
 
-The jobs run on the `macos-26` image. The project needs Xcode 16 or later.
+The jobs run on the `macos-26` image. The project needs Xcode 16 or later, with its Metal toolchain: the scanner's status light is a Metal shader, and recent Xcode versions download the Metal compiler separately. Each job installs it if the image doesn't have it; on a Mac, run `xcodebuild -downloadComponent MetalToolchain` once.
 
 Dependabot (`.github/dependabot.yml`) keeps the SHA-pinned actions current with a weekly grouped PR.
 
@@ -56,7 +56,7 @@ App Store Connect emails you once a build has been processed. In Scandal › Tes
 
 ## Running the builds locally
 
-Requires Xcode and [just](https://github.com/casey/just).
+Requires Xcode with its Metal toolchain (`xcodebuild -downloadComponent MetalToolchain`) and [just](https://github.com/casey/just).
 
 ```sh
 just build       # the Mac app

@@ -62,6 +62,8 @@ final class AppModel {
     @ObservationIgnored private var device: ScanSnapDevice?
     @ObservationIgnored private var connectTask: Task<Void, Never>?
     @ObservationIgnored private var isSuspended = false
+    /// Debug screenshots with a made-up scanner (see `ReviewDemo`): never connects.
+    @ObservationIgnored private var isDemo = false
     @ObservationIgnored private let pathMonitor = NWPathMonitor()
     @ObservationIgnored private var lastPathWasSatisfied = true
     /// Discovery sweeps in flight, each with the flag that stops it early.
@@ -88,6 +90,15 @@ final class AppModel {
         }
         pathMonitor.start(queue: DispatchQueue(label: "Scandal.network"))
 
+        #if DEBUG
+        if let demo = ReviewDemo.current {
+            isDemo = true
+            identity.name = ReviewDemo.deviceName
+            scanner = ReviewDemo.scanner
+            connection = demo == .pick ? .waitingForSelection : .ready
+            return
+        }
+        #endif
         if scanner != nil { connect() }
     }
 
@@ -125,7 +136,7 @@ final class AppModel {
     // MARK: Connection
 
     func connect() {
-        guard let scanner, !isSuspended else { return }
+        guard let scanner, !isSuspended, !isDemo else { return }
         connectTask?.cancel()
         if case .unavailable = connection { connection = .connecting }
         connectTask = Task { [weak self] in

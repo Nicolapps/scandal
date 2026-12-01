@@ -79,6 +79,12 @@ struct TouchPanelIllustration: View {
     }
 
     private func play() async {
+        #if DEBUG
+        if let held = ReviewDemo.heldStep {
+            step = held == "after" ? .after : .list
+            return
+        }
+        #endif
         while !Task.isCancelled {
             for next in Step.allCases {
                 withAnimation(.easeInOut(duration: reduceMotion ? 0.4 : 0.25)) { step = next }

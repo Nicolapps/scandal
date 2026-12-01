@@ -48,6 +48,16 @@ jobs:
           xcodebuild -version
           swift --version
 
+      # The status light is a Metal shader, and recent Xcode versions download the Metal compiler
+      # separately. Skipped when the image already has it.
+      - name: Install Metal toolchain
+        run: |
+          if xcrun metal --version >/dev/null 2>&1; then
+            echo "Metal toolchain already installed"
+          else
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+
       # There are no tests, so these only check that the app compiles on both platforms.
       - name: Build (macOS)
         run: |
@@ -110,6 +120,16 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
+
+      # The status light is a Metal shader, and recent Xcode versions download the Metal compiler
+      # separately. Skipped when the image already has it.
+      - name: Install Metal toolchain
+        run: |
+          if xcrun metal --version >/dev/null 2>&1; then
+            echo "Metal toolchain already installed"
+          else
+            xcodebuild -downloadComponent MetalToolchain
+          fi
 
       # Same scheme as `just upload-ios`: the commit count, which only goes up. App Store Connect
       # refuses a build number it has already seen, so re-running this job for a commit it has
@@ -238,6 +258,16 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
+
+      # The status light is a Metal shader, and recent Xcode versions download the Metal compiler
+      # separately. Skipped when the image already has it.
+      - name: Install Metal toolchain
+        run: |
+          if xcrun metal --version >/dev/null 2>&1; then
+            echo "Metal toolchain already installed"
+          else
+            xcodebuild -downloadComponent MetalToolchain
+          fi
 
       # Same build number as the iOS job: App Store Connect counts builds per platform, so the
       # two don't collide.

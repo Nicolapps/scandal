@@ -57,17 +57,24 @@ struct SettingsForm: View {
             }
 
             Section {
-                // The rows share the color picker's height, so they're all the same.
-                LabeledContent("Color") {
-                    ColorModePicker(selection: $colorMode)
+                // A plain stack rather than LabeledContent, which lines the label up with the
+                // control's text baseline; the swatches have none. A custom row gets more padding
+                // than the built-in ones, so some is taken back to keep the standard height, and
+                // the separator starts at the text like in the other rows.
+                HStack {
+                    Text("Color")
+                    Spacer()
+                    ColorModePicker(selection: $colorMode, isCompact: true)
                 }
-                .frame(minHeight: ColorModePicker.height)
-                LabeledContent("Resolution") {
-                    ResolutionPicker(selection: $resolution)
+                .padding(.vertical, -4.5)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                Picker("Resolution", selection: $resolution) {
+                    ForEach(Resolution.allCases) { resolution in
+                        Text("\(resolution.rawValue) dpi").tag(resolution)
+                    }
                 }
-                .frame(minHeight: ColorModePicker.height)
+                .pickerStyle(.menu)
                 Toggle("Skip Blank Pages", isOn: $skipBlankPages)
-                    .frame(minHeight: ColorModePicker.height)
             } header: {
                 Text("Scanning")
             } footer: {

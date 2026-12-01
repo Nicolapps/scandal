@@ -56,6 +56,11 @@ struct ScanView: View {
         .sheet(item: $previewPage) { page in
             PagePreview(page: page)
         }
+        #if DEBUG
+        .onAppear {
+            if ReviewDemo.current == .settings { isShowingSettings = true }
+        }
+        #endif
     }
 
     private var alertBinding: Binding<Bool> {

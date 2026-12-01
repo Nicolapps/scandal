@@ -7,6 +7,8 @@ import SwiftUI
 /// With Differentiate Without Color turned on, the segments say "Color" and "Gray" instead.
 struct ColorModePicker: View {
     @Binding var selection: ColorMode
+    /// The standard 32-point control, for list rows; otherwise 38 points tall.
+    var isCompact = false
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     static let height: CGFloat = 38
@@ -16,9 +18,30 @@ struct ColorModePicker: View {
 
     var body: some View {
         #if os(iOS)
-        Segments(selection: $selection, showsNames: showsNames)
-            .id(showsNames)
-            .frame(width: showsNames ? 130 : 100, height: Self.height)
+        if isCompact {
+            // SwiftUI's own control: a list row treats it like any other control (its height
+            // and separator), which it doesn't for UIKit's.
+            Picker("Color", selection: $selection) {
+                ForEach(ColorMode.allCases) { mode in
+                    Group {
+                        if showsNames {
+                            Text(mode.title)
+                        } else {
+                            Image(uiImage: Self.image(mode))
+                        }
+                    }
+                    .accessibilityLabel(mode.title)
+                    .tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: showsNames ? 130 : 100)
+        } else {
+            Segments(selection: $selection, showsNames: showsNames)
+                .id(showsNames)
+                .frame(width: showsNames ? 130 : 100, height: Self.height)
+        }
         #else
         Picker("Color", selection: $selection) {
             ForEach(ColorMode.allCases) { mode in
