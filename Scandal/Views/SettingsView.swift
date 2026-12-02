@@ -83,7 +83,7 @@ struct SettingsForm: View {
 
             if let scanner = model.scanner {
                 Section("On the Scanner") {
-                    LabeledContent("Shown As", value: model.identity.name)
+                    ShownAsRow()
                     LabeledContent("Model", value: scanner.model.isEmpty ? "ScanSnap" : scanner.model)
                     if !scanner.name.isEmpty {
                         LabeledContent("Name", value: scanner.name)
@@ -105,3 +105,92 @@ struct SettingsForm: View {
         }
     }
 }
+
+/// The name the scanner shows for this device. On iOS, a row that opens its editor, like the
+/// name in the system's About settings; on the Mac, a text field.
+private struct ShownAsRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        #if os(iOS)
+        NavigationLink {
+            DeviceNameEditor()
+        } label: {
+            LabeledContent("Shown As") {
+                HStack(spacing: 8) {
+                    if model.isRenaming {
+                        ProgressView()
+                            .accessibilityLabel("Updating the scanner")
+                    }
+                    Text(model.identity.name)
+                }
+            }
+        }
+        #else
+        DeviceNameField()
+        #endif
+    }
+}
+
+#if os(iOS)
+private struct DeviceNameEditor: View {
+    @Environment(AppModel.self) private var model
+    @State private var name = ""
+    @FocusState private var isEditing: Bool
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Name", text: $name, prompt: Text(AppModel.deviceDisplayName))
+                    .focused($isEditing)
+                    .submitLabel(.done)
+                    .autocorrectionDisabled()
+                    .onSubmit { isEditing = false }
+                    .onChange(of: name) { _, new in
+                        if new.count > 30 { name = String(new.prefix(30)) }
+                    }
+                    .accessibilityLabel("Name")
+            } footer: {
+                Text("Your scanner shows this name to identify this \(model.deviceKind).")
+            }
+        }
+        .navigationTitle("Shown As")
+        .onAppear {
+            name = model.identity.name
+            isEditing = true
+        }
+        .onDisappear { model.rename(to: name) }
+    }
+}
+#else
+private struct DeviceNameField: View {
+    @Environment(AppModel.self) private var model
+    @State private var name = ""
+    @FocusState private var isEditing: Bool
+
+    var body: some View {
+        LabeledContent("Shown As") {
+            HStack(spacing: 8) {
+                if model.isRenaming {
+                    ProgressView().controlSize(.small)
+                }
+                TextField("Shown As", text: $name, prompt: Text(AppModel.deviceDisplayName))
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .focused($isEditing)
+                    .onSubmit { model.rename(to: name) }
+                    .onChange(of: isEditing) { _, editing in
+                        if !editing { model.rename(to: name) }
+                    }
+                    .onChange(of: name) { _, new in
+                        if new.count > 30 { name = String(new.prefix(30)) }
+                    }
+            }
+        }
+        .onAppear { name = model.identity.name }
+        .onChange(of: model.identity.name) { _, new in
+            if !isEditing { name = new }
+        }
+    }
+}
+#endif

@@ -1,12 +1,16 @@
 import SwiftUI
 
-/// First launch: find the scanner on the network and add this device to it. Like AirDrop, this
-/// device sits in the middle of the rings and the scanners that answer appear around it.
+/// First launch: name this device, then find the scanner on the network and add this device to
+/// it. Like AirDrop, this device sits in the middle of the rings and the scanners that answer
+/// appear around it. Going from the name to the search, the device's disc stays on screen and
+/// moves into the middle of the rings.
 struct SetupView: View {
     @Environment(AppModel.self) private var model
     @State private var scanners: [ScannerInfo] = []
     /// When each scanner last answered a search.
     @State private var lastSeen: [String: Date] = [:]
+    /// The rings grow in around the disc once the search starts.
+    @State private var ringsShown = false
     @State private var isShowingHelp = false
     @State private var isShowingDetails = false
     @State private var wantsAddressEntry = false
@@ -27,58 +31,53 @@ struct SetupView: View {
 
     var body: some View {
         GeometryReader { proxy in
+            let naming = model.needsName
+            // While naming, the disc sits above the form; then it moves into the middle of the rings.
+            let discY = proxy.size.height * (naming ? 0.22 : Self.center.y)
             ZStack {
                 WaveBackdrop()
 
-                deviceDisc
-                    .background { WaveRings(isPulsing: scanners.isEmpty || isPairing) }
-                    .position(x: proxy.size.width * Self.center.x, y: proxy.size.height * Self.center.y)
-
-                ForEach(Array(scanners.prefix(Self.slots.count).enumerated()), id: \.element.id) { index, scanner in
-                    ScannerDisc(scanner: scanner) {
-                        Task { await model.setUp(scanner) }
+                // Behind everything else, around where the disc ends up.
+                Color.clear
+                    .frame(width: 104, height: 104)
+                    .background {
+                        WaveRings(isPulsing: scanners.isEmpty || isPairing)
+                            .scaleEffect(ringsShown ? 1 : 0.6)
+                            .opacity(ringsShown ? 1 : 0)
                     }
-                    .disabled(isPairing)
-                    .position(x: proxy.size.width * Self.slots[index].x, y: proxy.size.height * Self.slots[index].y)
-                    .transition(.scale.combined(with: .opacity))
+                    .position(x: proxy.size.width / 2, y: proxy.size.height * Self.center.y)
+
+                if naming {
+                    NameStep(deviceKind: model.deviceKind, top: discY + 44 + 28)
+                        .transition(.opacity.combined(with: .offset(y: 16)))
+                } else {
+                    search(in: proxy.size)
+                        .transition(.opacity)
                 }
 
-                VStack(spacing: 8) {
-                    Spacer()
-                    if isPairing {
-                        ProgressView()
-                            .padding(.bottom, 4)
+                // Drawn once for both steps, so it moves rather than fading between two copies.
+                deviceDisc(size: naming ? 88 : 104)
+                    .overlay(alignment: .bottom) {
+                        Text(model.identity.name)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .offset(y: 28)
+                            .opacity(naming ? 0 : 1)
+                            .accessibilityHidden(true)
                     }
-                    Text(title)
-                        .font(.title.bold())
-                        .multilineTextAlignment(.center)
-                    if let subtitle {
-                        Text(subtitle)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    if case .failed = model.setupState {
-                        Button("Show Details") { isShowingDetails = true }
-                            .buttonStyle(.borderless)
-                            .font(.footnote)
-                    }
-                    if !isPairing {
-                        Button("Don’t See Your Scanner?", systemImage: "questionmark.circle") { isShowingHelp = true }
-                            .labelStyle(.titleAndIcon)
-                            .buttonStyle(.borderless)
-                            .padding(.top, 12)
-                    }
-                }
-                .frame(maxWidth: 440)
-                .padding(.horizontal, 32)
-                .padding(.bottom, 28)
+                    .position(x: proxy.size.width / 2, y: discY)
             }
         }
         .animation(.spring(duration: 0.5), value: scanners.map(\.id))
-        .task(id: isPairing) {
+        .onChange(of: model.needsName, initial: true) { _, naming in
+            guard !naming else { return }
+            withAnimation(.spring(duration: 0.9, bounce: 0.1).delay(0.3)) { ringsShown = true }
+        }
+        .task(id: isPairing || model.needsName) {
             // Keep looking while this screen is shown: the scanner may still be waking up, and on
             // iOS the first search can happen before local network access is granted.
-            guard !isPairing else { return }
+            guard !isPairing, !model.needsName else { return }
             while !Task.isCancelled {
                 let found = await model.searchForScanners()
                 if !Task.isCancelled {
@@ -132,6 +131,50 @@ struct SetupView: View {
         scanners = updated + new
     }
 
+    /// The scanners found around the disc, and what to do below.
+    private func search(in size: CGSize) -> some View {
+        ZStack {
+            ForEach(Array(scanners.prefix(Self.slots.count).enumerated()), id: \.element.id) { index, scanner in
+                ScannerDisc(scanner: scanner) {
+                    Task { await model.setUp(scanner) }
+                }
+                .disabled(isPairing)
+                .position(x: size.width * Self.slots[index].x, y: size.height * Self.slots[index].y)
+                .transition(.scale.combined(with: .opacity))
+            }
+
+            VStack(spacing: 8) {
+                Spacer()
+                if isPairing {
+                    ProgressView()
+                        .padding(.bottom, 4)
+                }
+                Text(title)
+                    .font(.title.bold())
+                    .multilineTextAlignment(.center)
+                if let subtitle {
+                    Text(subtitle)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                if case .failed = model.setupState {
+                    Button("Show Details") { isShowingDetails = true }
+                        .buttonStyle(.borderless)
+                        .font(.footnote)
+                }
+                if !isPairing {
+                    Button("Don’t See Your Scanner?", systemImage: "questionmark.circle") { isShowingHelp = true }
+                        .labelStyle(.titleAndIcon)
+                        .buttonStyle(.borderless)
+                        .padding(.top, 12)
+                }
+            }
+            .frame(maxWidth: 440)
+            .padding(.horizontal, 32)
+            .padding(.bottom, 28)
+        }
+    }
+
     private var title: String {
         if case .pairing(let scanner) = model.setupState {
             return "Adding This \(model.deviceKind) to \(scanner.shortModel)…"
@@ -148,14 +191,83 @@ struct SetupView: View {
         return "Turn on your ScanSnap and make sure it’s on the same Wi-Fi network as this \(model.deviceKind)."
     }
 
-    private var deviceDisc: some View {
+    private func deviceDisc(size: CGFloat) -> some View {
         Image(systemName: model.deviceSymbol)
-            .font(.system(size: 40, weight: .light))
+            .font(.system(size: size * 0.385, weight: .light))
             .foregroundStyle(.primary)
-            .frame(width: 104, height: 104)
+            .frame(width: size, height: size)
             .background(.background, in: Circle())
             .shadow(color: .black.opacity(0.08), radius: 14, y: 8)
-            .accessibilityLabel("This \(model.deviceKind)")
+            .accessibilityLabel("This \(model.deviceKind), \(model.identity.name)")
+    }
+}
+
+/// The first screen: the name the scanner shows for this device. `SetupView` draws the disc
+/// above it; `top` is where the form starts, under the disc.
+private struct NameStep: View {
+    let deviceKind: String
+    let top: CGFloat
+    @Environment(AppModel.self) private var model
+    @State private var name = ""
+    @FocusState private var isEditing: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("Name This \(deviceKind)")
+                .font(.title.bold())
+                .multilineTextAlignment(.center)
+            Text("Your scanner shows this name to identify this \(deviceKind).")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 8)
+            TextField("Name", text: $name, prompt: Text(AppModel.deviceDisplayName))
+                .focused($isEditing)
+                .submitLabel(.continue)
+                .onSubmit(next)
+                .autocorrectionDisabled()
+                .onChange(of: name) { _, new in
+                    if new.count > 30 { name = String(new.prefix(30)) }
+                }
+                #if os(iOS)
+                .font(.body)
+                .padding(.horizontal, 16)
+                .frame(height: 50)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                #else
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.large)
+                #endif
+                .accessibilityLabel("Name")
+                .padding(.top, 28)
+            Spacer(minLength: 24)
+            Button(action: next) {
+                Text("Continue")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    #if os(iOS)
+                    .frame(height: 34)
+                    #endif
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            #if os(iOS)
+            .buttonBorderShape(.capsule)
+            #endif
+            .keyboardShortcut(.defaultAction)
+        }
+        .frame(maxWidth: 440)
+        .padding(.horizontal, 24)
+        .padding(.top, top)
+        .padding(.bottom, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onAppear { name = model.identity.name }
+    }
+
+    private func next() {
+        isEditing = false
+        withAnimation(.spring(duration: 0.8, bounce: 0.12)) {
+            model.chooseName(name)
+        }
     }
 }
 

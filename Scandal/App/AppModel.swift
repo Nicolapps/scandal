@@ -37,8 +37,12 @@ final class AppModel {
     private(set) var isPreparingPDF = false
 
     let document: ScanDocument
-    /// Its name is what the scanner shows; it's refreshed from the device name on each pairing.
+    /// Its name is what the scanner shows, chosen on the first screen and in Settings.
     private(set) var identity: HostIdentity
+    /// Whether the first screen, which asks for this device's name, comes before setup.
+    private(set) var needsName: Bool
+    /// While a new name is being sent to the scanner.
+    private(set) var isRenaming = false
 
     var alert: AlertMessage?
     /// fileExporter state.
@@ -64,6 +68,8 @@ final class AppModel {
     @ObservationIgnored private var isSuspended = false
     /// Debug screenshots with a made-up scanner (see `ReviewDemo`): never connects.
     @ObservationIgnored private var isDemo = false
+    /// A new name that couldn't be sent is tried again once per launch, not on every reconnection.
+    @ObservationIgnored private var triedSendingName = false
     /// Whether the autoplaying demo has picked the scanner.
     @ObservationIgnored private var demoStarted = false
     @ObservationIgnored private let pathMonitor = NWPathMonitor()
@@ -83,7 +89,12 @@ final class AppModel {
             identity = fresh
         }
         scanner = Preferences.scanner
+        needsName = !Preferences.hasChosenName
         document = ScanDocument()
+        // Set up before names could change: the scanner already has this one.
+        if scanner != nil, Preferences.nameOnScanner == nil {
+            Preferences.nameOnScanner = identity.name
+        }
         Self.current = self
 
         pathMonitor.pathUpdateHandler = { [weak self] path in
@@ -97,7 +108,8 @@ final class AppModel {
             isDemo = true
             identity.name = ReviewDemo.deviceName
             switch demo {
-            case .setup: break
+            case .setup:
+                needsName = true
             case .pick:
                 scanner = ReviewDemo.scanner
                 connection = .waitingForSelection
@@ -111,9 +123,9 @@ final class AppModel {
         if scanner != nil { connect() }
     }
 
-    /// The name the scanner lists this device under: the device's own name, such as "John’s iPhone".
-    /// iOS only reveals it to apps with the user-assigned-device-name entitlement and otherwise
-    /// answers with just the model ("iPhone"), which is what the scanner shows until then.
+    /// The suggested name for this device: its own name, such as "John’s iPhone". iOS only reveals
+    /// it to apps with the user-assigned-device-name entitlement and otherwise answers with just
+    /// the model ("iPhone"), which people can change on the first screen and in Settings.
     static var deviceDisplayName: String {
         #if os(macOS)
         let name = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? Host.current().localizedName
@@ -162,6 +174,7 @@ final class AppModel {
                     }
                     self.device = device
                     self.connection = .ready
+                    self.sendNameIfChanged()
                     return
                 } catch ScanSnapError.notSelected {
                     self.connection = .waitingForSelection
@@ -311,12 +324,6 @@ final class AppModel {
             return
         }
         #endif
-        // The name is only sent while pairing, so this is when it can follow a renamed device.
-        let name = String(Self.deviceDisplayName.prefix(30))
-        if identity.name != name {
-            identity.name = name
-            Preferences.identity = identity
-        }
         // The scanner drops a session that is being set up when it receives discovery probes from
         // the same host, so the setup screen's search must be over before pairing starts.
         await stopSearching()
@@ -340,9 +347,78 @@ final class AppModel {
             }
         }
         setupState = .idle
+        Preferences.nameOnScanner = identity.name
         updateScanner(info)
         connection = .connecting
         connect()
+    }
+
+    // MARK: Name
+
+    /// The scanner refuses names longer than 30 characters; an empty name falls back to the
+    /// suggested one.
+    private func cleaned(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String((trimmed.isEmpty ? Self.deviceDisplayName : trimmed).prefix(30))
+    }
+
+    /// From the first screen.
+    func chooseName(_ name: String) {
+        identity.name = cleaned(name)
+        needsName = false
+        guard !isDemo else { return }
+        Preferences.identity = identity
+        Preferences.hasChosenName = true
+    }
+
+    /// From Settings: keeps the new name, and sends it to the scanner.
+    func rename(to name: String) {
+        let name = cleaned(name)
+        guard name != identity.name else { return }
+        identity.name = name
+        #if DEBUG
+        if isDemo {
+            isRenaming = true
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                isRenaming = false
+            }
+            return
+        }
+        #endif
+        Preferences.identity = identity
+        triedSendingName = false
+        sendNameIfChanged()
+    }
+
+    /// The scanner only takes a new name while adding a device, so this adds it again (which
+    /// keeps its profile and its place on the touch panel), then reconnects. If that fails, it's
+    /// tried again on the next launch, or after the next rename.
+    private func sendNameIfChanged() {
+        guard let scanner, !isDemo, !isScanning, !isRenaming, !triedSendingName,
+              identity.name != Preferences.nameOnScanner else { return }
+        triedSendingName = true
+        isRenaming = true
+        connectTask?.cancel()
+        let previous = device
+        device = nil
+        connection = .connecting
+        let name = identity.name
+        connectTask = Task { [weak self] in
+            await previous?.disconnect()
+            guard let self else { return }
+            let pairing = self.makeDevice(ip: scanner.ip)
+            do {
+                Log.info("Sending the new name to the scanner")
+                try await pairing.pair()
+                Preferences.nameOnScanner = name
+            } catch {
+                Log.info("Couldn’t send the new name: \(error)")
+            }
+            self.isRenaming = false
+            guard !Task.isCancelled else { return }
+            self.connect()
+        }
     }
 
     func forgetScanner() {

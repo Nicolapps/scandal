@@ -8,6 +8,8 @@ enum Preferences {
 
     private static let scannerKey = "scanner"
     private static let identityKey = "hostIdentity"
+    private static let hasChosenNameKey = "hasChosenName"
+    private static let nameOnScannerKey = "nameOnScanner"
 
     static var scanSettings: ScanSettings {
         let defaults = UserDefaults.standard
@@ -32,6 +34,18 @@ enum Preferences {
     static var identity: HostIdentity? {
         get { load(identityKey) }
         set { store(newValue, identityKey) }
+    }
+
+    /// Whether this device's name was chosen, on the first screen. Once a scanner is set up, it was.
+    static var hasChosenName: Bool {
+        get { UserDefaults.standard.bool(forKey: hasChosenNameKey) || scanner != nil }
+        set { UserDefaults.standard.set(newValue, forKey: hasChosenNameKey) }
+    }
+
+    /// The name the scanner last received, to tell whether a new one still has to be sent.
+    static var nameOnScanner: String? {
+        get { UserDefaults.standard.string(forKey: nameOnScannerKey) }
+        set { UserDefaults.standard.set(newValue, forKey: nameOnScannerKey) }
     }
 
     private static func load<T: Decodable>(_ key: String) -> T? {
