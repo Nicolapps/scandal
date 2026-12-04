@@ -95,6 +95,12 @@ final class AppModel {
         if scanner != nil, Preferences.nameOnScanner == nil {
             Preferences.nameOnScanner = identity.name
         }
+        // The first versions named every device "Scandal on iPhone" (or iPad, or Mac). Use the
+        // suggested name instead; a paired scanner gets it on the next connection.
+        if identity.name.hasPrefix("Scandal on ") {
+            identity.name = String(Self.deviceDisplayName.prefix(30))
+            Preferences.identity = identity
+        }
         Self.current = self
 
         pathMonitor.pathUpdateHandler = { [weak self] path in
@@ -369,6 +375,12 @@ final class AppModel {
         guard !isDemo else { return }
         Preferences.identity = identity
         Preferences.hasChosenName = true
+    }
+
+    /// From the setup screen: back to the name step, until a scanner is being added.
+    func editName() {
+        if case .pairing = setupState { return }
+        needsName = true
     }
 
     /// From Settings: keeps the new name, and sends it to the scanner.
