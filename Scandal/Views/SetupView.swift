@@ -58,21 +58,49 @@ struct SetupView: View {
                 // Drawn once for both steps, so it moves rather than fading between two copies.
                 deviceDisc(size: naming ? 88 : 104)
                     .overlay(alignment: .bottom) {
-                        Text(model.identity.name)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .offset(y: 28)
-                            .opacity(naming ? 0 : 1)
-                            .accessibilityHidden(true)
+                        HStack(spacing: 5) {
+                            Text(model.identity.name)
+                                .lineLimit(1)
+                            Image(systemName: "pencil")
+                                .foregroundStyle(.secondary)
+                                .imageScale(.small)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(.background, in: Capsule())
+                        .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+                        .fixedSize()
+                        .offset(y: 38)
+                        .opacity(naming ? 0 : 1)
+                        .accessibilityHidden(true)
                     }
                     .position(x: proxy.size.width / 2, y: discY)
+
+                // Tapping the disc or its name goes back to the name step.
+                if !naming {
+                    Button {
+                        withAnimation(.spring(duration: 0.8, bounce: 0.12)) { model.editName() }
+                    } label: {
+                        Color.clear
+                            .frame(width: 190, height: 190)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isPairing)
+                    .position(x: proxy.size.width / 2, y: discY + 30)
+                    .accessibilityLabel("This \(model.deviceKind), \(model.identity.name)")
+                    .accessibilityHint("Changes the name your scanner shows.")
+                }
             }
         }
         .animation(.spring(duration: 0.5), value: scanners.map(\.id))
         .onChange(of: model.needsName, initial: true) { _, naming in
-            guard !naming else { return }
-            withAnimation(.spring(duration: 0.9, bounce: 0.1).delay(0.3)) { ringsShown = true }
+            if naming {
+                withAnimation(.easeOut(duration: 0.3)) { ringsShown = false }
+            } else {
+                withAnimation(.spring(duration: 0.9, bounce: 0.1).delay(0.3)) { ringsShown = true }
+            }
         }
         .task(id: isPairing || model.needsName) {
             // Keep looking while this screen is shown: the scanner may still be waking up, and on
@@ -198,7 +226,7 @@ struct SetupView: View {
             .frame(width: size, height: size)
             .background(.background, in: Circle())
             .shadow(color: .black.opacity(0.08), radius: 14, y: 8)
-            .accessibilityLabel("This \(model.deviceKind), \(model.identity.name)")
+            .accessibilityHidden(true)
     }
 }
 
