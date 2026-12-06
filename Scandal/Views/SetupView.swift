@@ -56,24 +56,21 @@ struct SetupView: View {
                 }
 
                 // Drawn once for both steps, so it moves rather than fading between two copies.
-                deviceDisc(size: naming ? 88 : 104)
+                // Scaled as a whole, so the symbol and its circle animate together (a font size
+                // doesn't animate, so resizing them separately made the symbol jump).
+                deviceDisc
+                    .scaleEffect(naming ? 88.0 / 104.0 : 1)
                     .overlay(alignment: .bottom) {
-                        HStack(spacing: 5) {
-                            Text(model.identity.name)
-                                .lineLimit(1)
-                            Image(systemName: "pencil")
-                                .foregroundStyle(.secondary)
-                                .imageScale(.small)
+                        if !naming {
+                            namePill
+                                .offset(y: 38)
+                                // Gone before the disc moves up rather than crossing the title, and
+                                // back once the disc has settled.
+                                .transition(.asymmetric(
+                                    insertion: .opacity.animation(.easeIn(duration: 0.3).delay(0.4)),
+                                    removal: .opacity.animation(.easeOut(duration: 0.1))
+                                ))
                         }
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(.background, in: Capsule())
-                        .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
-                        .fixedSize()
-                        .offset(y: 38)
-                        .opacity(naming ? 0 : 1)
-                        .accessibilityHidden(true)
                     }
                     .position(x: proxy.size.width / 2, y: discY)
 
@@ -219,11 +216,28 @@ struct SetupView: View {
         return "Turn on your ScanSnap and make sure it’s on the same Wi-Fi network as this \(model.deviceKind)."
     }
 
-    private func deviceDisc(size: CGFloat) -> some View {
+    private var namePill: some View {
+        HStack(spacing: 5) {
+            Text(model.identity.name)
+                .lineLimit(1)
+            Image(systemName: "pencil")
+                .foregroundStyle(.secondary)
+                .imageScale(.small)
+        }
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.background, in: Capsule())
+        .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+        .fixedSize()
+        .accessibilityHidden(true)
+    }
+
+    private var deviceDisc: some View {
         Image(systemName: model.deviceSymbol)
-            .font(.system(size: size * 0.385, weight: .light))
+            .font(.system(size: 40, weight: .light))
             .foregroundStyle(.primary)
-            .frame(width: size, height: size)
+            .frame(width: 104, height: 104)
             .background(.background, in: Circle())
             .shadow(color: .black.opacity(0.08), radius: 14, y: 8)
             .accessibilityHidden(true)
