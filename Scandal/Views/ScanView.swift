@@ -7,6 +7,9 @@ struct ScanView: View {
     @State private var isConfirmingDiscard = false
     @State private var isShowingSettings = false
     @State private var previewPage: ScannedPage?
+    #if DEBUG && os(macOS)
+    @Environment(\.openSettings) private var openSettings
+    #endif
 
     private var document: ScanDocument { model.document }
     private var hasPages: Bool { !document.isEmpty || model.isScanning }
@@ -58,7 +61,18 @@ struct ScanView: View {
         }
         #if DEBUG
         .onAppear {
+            #if os(macOS)
+            ReviewDemo.sizeWindow()
+            if ReviewDemo.current == .settings {
+                // After the main window is sized and in front.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    openSettings()
+                    ReviewDemo.placeSettingsWindow()
+                }
+            }
+            #endif
             if ReviewDemo.current == .settings { isShowingSettings = true }
+            if ReviewDemo.current == .preview { previewPage = document.includedPages.first }
         }
         .task(id: model.connection == .ready) {
             // The autoplaying setup demo ends on Settings, where the device's name shows.

@@ -116,12 +116,22 @@ final class AppModel {
             switch demo {
             case .setup:
                 needsName = true
+            case .found:
+                needsName = false
             case .pick:
                 scanner = ReviewDemo.scanner
                 connection = .waitingForSelection
-            case .settings, .statusLabels:
+            case .settings, .statusLabels, .ready:
                 scanner = ReviewDemo.scanner
                 connection = .ready
+            case .pages, .preview, .scanning:
+                scanner = ReviewDemo.scanner
+                connection = .ready
+                let pages = ReviewDemoPages.make()
+                for image in demo == .scanning ? Array(pages.prefix(5)) : pages {
+                    document.append(ScannedPage(image: image, skipped: false))
+                }
+                isScanning = demo == .scanning
             }
             return
         }

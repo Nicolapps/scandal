@@ -92,6 +92,9 @@ struct SetupView: View {
             }
         }
         .animation(.spring(duration: 0.5), value: scanners.map(\.id))
+        #if DEBUG && os(macOS)
+        .onAppear { ReviewDemo.sizeWindow() }
+        #endif
         .onChange(of: model.needsName, initial: true) { _, naming in
             if naming {
                 withAnimation(.easeOut(duration: 0.3)) { ringsShown = false }
