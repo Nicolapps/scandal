@@ -8,6 +8,14 @@ A small, native Mac and iPhone/iPad app for the **ScanSnap iX1600**. It connects
 - **Searchable PDFs.** Text is recognized on the device, so you can search and copy it in the PDF.
 - **Scan more, then save.** Scanning again adds pages to the same document. Reorder, rotate, or delete pages, then save or share the PDF.
 
+<p align="center">
+  <img src="docs/screenshots/iphone-1-setup.jpg" width="160" alt="Setup: Scandal finds the scanner on the network">
+  <img src="docs/screenshots/iphone-2-home.jpg" width="160" alt="The scanner, ready, with color and resolution">
+  <img src="docs/screenshots/iphone-3-scanning.jpg" width="160" alt="Scanning, with the first pages in">
+  <img src="docs/screenshots/iphone-4-pages.jpg" width="160" alt="The scanned pages, ready to save as a PDF">
+  <img src="docs/screenshots/iphone-5-settings.jpg" width="160" alt="Settings">
+</p>
+
 ## Building
 
 Requirements: Xcode 16 or later, macOS 14+ / iOS 17+.
@@ -19,6 +27,13 @@ Requirements: Xcode 16 or later, macOS 14+ / iOS 17+.
 On iPhone and iPad, allow **Local Network** access when asked; Scandal needs it to talk to the scanner.
 
 With [just](https://github.com/casey/just): `just run` builds and launches the Mac app, and `just build-ios` builds the iOS app for the simulator.
+
+### Screenshots
+
+The App Store screenshots come from Debug builds, with a made-up scanner and made-up pages (`-ReviewDemo`, see `Scandal/App/ReviewDemo.swift`). Every name, address and number on those pages is invented.
+
+- `just build-ios`, then `scripts/screenshots-ios.sh <simulator UDID> <folder>`: sets the simulator's status bar to 9:41, Tuesday January 9, full signal and battery, then takes each screen. On iPhone Duo, set its posture first and pass `DISPLAY=1` (outer display) or `DISPLAY=3` (inner).
+- `just build`, then `scripts/screenshots-mac.sh <folder>`: opens each screen in a window and puts it on a 2880 × 1800 backdrop. The terminal needs Screen Recording permission.
 
 Every push to `main` is built by CI and uploaded to TestFlight for iPhone, iPad and Mac. See [docs/ci-cd.md](docs/ci-cd.md) to set that up once (`just setup-testflight`).
 
