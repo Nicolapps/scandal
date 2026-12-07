@@ -132,6 +132,29 @@ extension View {
         }
     }
 
+    #if os(iOS)
+    /// A bar of controls along the bottom, over content that may scroll under it. On iOS 26 the
+    /// system blurs what scrolls under the bar; before, the bar gets the material of the system's
+    /// bars when `overScrollingContent`. Either way, nothing shows through the buttons' labels.
+    @ViewBuilder
+    func bottomBar<Content: View>(overScrollingContent: Bool, @ViewBuilder _ content: () -> Content) -> some View {
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .bottom, content: content)
+        } else {
+            safeAreaInset(edge: .bottom, spacing: 0) {
+                content()
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        if overScrollingContent {
+                            Rectangle().fill(.bar).ignoresSafeArea()
+                                .overlay(alignment: .top) { Divider() }
+                        }
+                    }
+            }
+        }
+    }
+    #endif
+
     /// The white rounded card used for settings and tips.
     func card() -> some View {
         background(.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))

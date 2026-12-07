@@ -33,7 +33,7 @@ struct ScanView: View {
             #else
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) { bottomBar }
+            .bottomBar(overScrollingContent: hasPages) { bottomBar }
             .sheet(isPresented: $isShowingSettings) {
                 NavigationStack {
                     SettingsForm()
