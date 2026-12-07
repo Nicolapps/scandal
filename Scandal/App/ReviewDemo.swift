@@ -6,9 +6,9 @@ import AppKit
 import UIKit
 #endif
 
-/// Debug only: a made-up paired scanner and device name, to take screenshots of the screens that
-/// show the device's name (for the user-assigned device name entitlement request) in the
-/// simulator. Nothing is saved and nothing connects.
+/// Debug only: a made-up paired scanner, device name and scanned pages, to take screenshots (for
+/// the App Store, with `scripts/screenshots-ios.sh` and `scripts/screenshots-mac.sh`). Nothing is
+/// saved and nothing connects.
 ///
 /// Launch with `-ReviewDemo setup` (the whole setup, simulated; `-ReviewDemoPickSeconds 20` sets
 /// how long the "Pick this device" screen stays), `-ReviewDemo pick` (that screen alone),
