@@ -204,8 +204,8 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Scandal connects to your ScanSnap scanner over your Wi-Fi network.";
-				INFOPLIST_KEY_NSLocationUsageDescription = "Only when you ask, Scandal shows your Wi-Fi network's name to help you find your scanner. The system needs location access for that; Scandal doesn't use your location.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Only when you ask, Scandal shows your Wi-Fi network's name to help you find your scanner. The system needs location access for that; Scandal doesn't use your location.";
+				INFOPLIST_KEY_NSLocationUsageDescription = "Only when you ask, Scandal shows your Wi-Fi network’s name to help you find your scanner. The system needs location access for that; Scandal doesn’t use your location.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Only when you ask, Scandal shows your Wi-Fi network’s name to help you find your scanner. The system needs location access for that; Scandal doesn’t use your location.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -255,8 +255,8 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Scandal connects to your ScanSnap scanner over your Wi-Fi network.";
-				INFOPLIST_KEY_NSLocationUsageDescription = "Only when you ask, Scandal shows your Wi-Fi network's name to help you find your scanner. The system needs location access for that; Scandal doesn't use your location.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Only when you ask, Scandal shows your Wi-Fi network's name to help you find your scanner. The system needs location access for that; Scandal doesn't use your location.";
+				INFOPLIST_KEY_NSLocationUsageDescription = "Only when you ask, Scandal shows your Wi-Fi network’s name to help you find your scanner. The system needs location access for that; Scandal doesn’t use your location.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Only when you ask, Scandal shows your Wi-Fi network’s name to help you find your scanner. The system needs location access for that; Scandal doesn’t use your location.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;

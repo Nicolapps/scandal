@@ -140,7 +140,7 @@ struct SetupView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The address is shown in the scanner’s Wi-Fi settings, on its touch screen.")
+            Text("You can find the address in the scanner’s Wi-Fi settings, on its touchscreen.")
         }
     }
 
@@ -191,7 +191,7 @@ struct SetupView: View {
                         .font(.footnote)
                 }
                 if !isPairing {
-                    Button("Don’t See Your Scanner?", systemImage: "questionmark.circle") { isShowingHelp = true }
+                    Button("Can’t Find Your Scanner?", systemImage: "questionmark.circle") { isShowingHelp = true }
                         .labelStyle(.titleAndIcon)
                         .buttonStyle(.borderless)
                         .padding(.top, 12)
@@ -207,14 +207,14 @@ struct SetupView: View {
         if case .pairing(let scanner) = model.setupState {
             return "Adding This \(model.deviceKind) to \(scanner.shortModel)…"
         }
-        return scanners.isEmpty ? "Looking for Your Scanner" : "Tap Your Scanner"
+        return scanners.isEmpty ? "Looking for Your Scanner" : "Select Your Scanner"
     }
 
     private var subtitle: String? {
         if case .failed(let message) = model.setupState { return message }
         guard scanners.isEmpty, !isPairing else { return nil }
         if let network = wifi.name {
-            return "Turn on your ScanSnap and make sure it’s on “\(network)”, the same Wi-Fi network as this \(model.deviceKind)."
+            return "Turn on your ScanSnap and make sure it’s on the same Wi-Fi network as this \(model.deviceKind) (“\(network)”)."
         }
         return "Turn on your ScanSnap and make sure it’s on the same Wi-Fi network as this \(model.deviceKind)."
     }
@@ -316,7 +316,7 @@ private struct NameStep: View {
     }
 }
 
-/// A scanner that answered, on its white disc. Tapping it adds this device to it.
+/// A scanner that answered, on its white disc. Selecting it adds this device to it.
 private struct ScannerDisc: View {
     let scanner: ScannerInfo
     let action: () -> Void
@@ -342,7 +342,7 @@ private struct ScannerDisc: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(scanner.model.isEmpty ? "ScanSnap" : scanner.model), \(scanner.ip)")
-        .accessibilityHint("Adds this device to the scanner.")
+        .accessibilityHint("Adds this \(AppModel.deviceKind) to the scanner.")
     }
 }
 
@@ -418,7 +418,7 @@ struct WiFiHelpRow: View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
                 if let network = wifi.name {
-                    Text("Put it on “\(network)”, the same Wi-Fi network as this \(deviceKind)")
+                    Text("Put it on the same Wi-Fi network as this \(deviceKind) (“\(network)”)")
                 } else {
                     Text("Put it on the same Wi-Fi network as this \(deviceKind)")
                 }

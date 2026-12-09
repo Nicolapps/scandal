@@ -7,7 +7,7 @@ struct ResolutionPicker: View {
     var body: some View {
         Picker("Resolution", selection: $selection) {
             ForEach(Resolution.allCases) { resolution in
-                Text("\(resolution.rawValue) dpi").tag(resolution)
+                Text("\(resolution.rawValue)\u{00A0}dpi").tag(resolution)
             }
         }
         .pickerStyle(.menu)
@@ -70,7 +70,7 @@ struct SettingsForm: View {
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 Picker("Resolution", selection: $resolution) {
                     ForEach(Resolution.allCases) { resolution in
-                        Text("\(resolution.rawValue) dpi").tag(resolution)
+                        Text("\(resolution.rawValue)\u{00A0}dpi").tag(resolution)
                     }
                 }
                 .pickerStyle(.menu)
@@ -78,7 +78,7 @@ struct SettingsForm: View {
             } header: {
                 Text("Scanning")
             } footer: {
-                Text("Higher resolution makes larger files. Text in the PDF is always searchable: it’s recognized on this device.")
+                Text("Higher resolution makes larger files. Scandal recognizes text on this \(model.deviceKind), so you can always search the PDF.")
             }
 
             if let scanner = model.scanner {

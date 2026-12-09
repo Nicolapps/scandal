@@ -53,7 +53,7 @@ struct ScanCommands: Commands {
                 .disabled(!model.canScan)
         }
         CommandGroup(replacing: .saveItem) {
-            Button("Save as PDF…") { model.save() }
+            Button("Save PDF…") { model.save() }
                 .keyboardShortcut("s")
                 .disabled(model.document.includedPages.isEmpty || model.isScanning)
         }

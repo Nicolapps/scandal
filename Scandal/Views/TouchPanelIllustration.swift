@@ -1,8 +1,8 @@
 import CoreText
 import SwiftUI
 
-/// The scanner's touch screen, drawn like the real one (its font, colors and layout), playing out
-/// how to pick this device: tap the user icon at the top left, then this device in the list.
+/// The scanner's touchscreen, drawn like the real one (its font, colors and layout), playing out
+/// how to select this device: tap the user icon at the top left, then this device in the list.
 /// Everything is drawn at the panel's own size in pixels, then scaled down.
 struct TouchPanelIllustration: View {
     let deviceName: String
@@ -75,7 +75,7 @@ struct TouchPanelIllustration: View {
             .environment(\.colorScheme, .light)
             .task { await play() }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("The scanner’s screen. Tap the icon at the top left, then pick “\(deviceName)” in the list.")
+            .accessibilityLabel("The scanner’s screen. Tap the icon at the top left, then select “\(deviceName)” in the list.")
     }
 
     private func play() async {
