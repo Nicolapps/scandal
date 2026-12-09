@@ -2,7 +2,7 @@
 
 A small, native Mac and iPhone/iPad app for the **ScanSnap iX1600**. It connects to the scanner over Wi‑Fi, scans, and gives you a PDF. Nothing else.
 
-- **One button.** Put your pages in the feeder and press **Scan**, in the app or on the scanner's touch screen.
+- **One button.** Put your pages in the feeder and press **Scan**, in the app or on the scanner's touchscreen.
 - **Both sides, no blanks.** Every sheet is scanned on both sides, and blank pages are skipped automatically.
 - **Clean pages.** Pages are cropped to the paper and turned upright.
 - **Searchable PDFs.** Text is recognized on the device, so you can search and copy it in the PDF.
@@ -40,10 +40,10 @@ Every push to `main` is built by CI and uploaded to TestFlight for iPhone, iPad 
 ## First launch
 
 1. Make sure the scanner is on and on the same Wi‑Fi network, and **quit ScanSnap Home** on your other devices (the scanner hides from other apps while one is connected).
-2. Scandal finds the scanner. Tap it. Scandal adds itself to the scanner as a user called “Scandal on Mac” (or iPhone/iPad).
-3. On the scanner's touch screen, switch the user to that name. Scandal connects as soon as you do.
+2. Scandal finds the scanner. Select it. Scandal adds itself to the scanner as a user called “Scandal on Mac” (or iPhone/iPad).
+3. On the scanner's touchscreen, switch the user to that name. Scandal connects as soon as you do.
 
-If the scanner isn't found, tap **Don't See Your Scanner?** for things to check and **Enter IP Address…**. There, **Show Name** shows your Wi-Fi network's name: the system only reveals it to apps with location access, so Scandal asks for that then (and never uses the location itself).
+If the scanner isn't found, select **Can’t Find Your Scanner?** for things to check and **Enter IP Address…**. There, **Which Wi-Fi Is This Mac On?** (or iPhone/iPad) shows your Wi-Fi network's name: the system only reveals it to apps with location access, so Scandal asks for that then (and never uses the location itself).
 
 ## Settings
 
@@ -81,12 +81,12 @@ Image processing (cropping, rotation, blank-page detection) is in `Scandal/Docum
 
 This was written without access to the hardware, so the first runs are the real test. What to check, roughly in order of how likely it is to need adjusting:
 
-1. **Discovery and pairing.** Does the scanner show up, and does “Scandal on Mac” appear in the user list on the touch screen after you tap it?
+1. **Discovery and pairing.** Does the scanner show up, and does “Scandal on Mac” appear in the user list on the touchscreen after you tap it?
 2. **Connecting** once you've selected it on the panel. The window subtitle (Mac) or status screen shows the state.
 3. **A first scan at the default settings** (color, 300 dpi, the combination confirmed on the iX1500).
 4. **Page orientation and cropping.** On the iX1500, pages arrive upside down and with background around them. If pages come out wrong on the iX1600, look at `PageProcessor.process`.
 5. **Other color/quality combinations.** Grayscale/150 and color/600 are byte-for-byte from captures; the others are derived.
-6. **The Scan button on the touch screen** while the app is open.
+6. **The Scan button on the touchscreen** while the app is open.
 
 To see everything the scanner reports about itself (its discovery reply, INQUIRY and VPD pages, and device info), open **Settings → Scanner Diagnostics…** while connected, then copy or share the report. Comparing reports from two scanners is how undecoded details, such as the body color, can be found.
 
@@ -96,4 +96,4 @@ Things that can get in the way:
 
 - **ScanSnap Home** running on another device keeps the scanner busy. Quit it.
 - **A USB cable** makes the scanner refuse Wi‑Fi connections. Unplug it.
-- **Another user selected** on the touch screen: Scandal waits until you switch to it.
+- **Another user selected** on the touchscreen: Scandal waits until you switch to it.

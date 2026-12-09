@@ -41,7 +41,11 @@ enum DiagnosticsReport {
 
         guard let session else {
             section(&out, "Session")
-            out.append("Not connected. Connect to the scanner, then open this screen again to read the rest.")
+            #if os(macOS)
+            out.append("Not connected. Connect to the scanner, then click Read Again to read the rest.")
+            #else
+            out.append("Not connected. Connect to the scanner, then tap Read Again to read the rest.")
+            #endif
             return out.joined(separator: "\n")
         }
 

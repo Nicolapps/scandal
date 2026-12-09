@@ -161,7 +161,7 @@ struct StatusView: View {
 
     private var thingsToTry: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Things to try")
+            Text("Things to Try")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .padding(.leading, 16)
@@ -172,7 +172,7 @@ struct StatusView: View {
                 WiFiHelpRow(deviceKind: model.deviceKind, wifi: wifi)
                     .padding(.horizontal, 16).padding(.vertical, 10)
                 Divider().padding(.leading, 58)
-                HelpRow(symbol: "desktopcomputer", color: .iconIndigo, text: "Quit ScanSnap Home on other devices")
+                HelpRow(symbol: "desktopcomputer", color: .iconIndigo, text: "Quit ScanSnap Home on your other devices")
                     .padding(.horizontal, 16).padding(.vertical, 10)
                 Divider().padding(.leading, 58)
                 HelpRow(symbol: "cable.connector", color: .iconGray, text: "Unplug its USB cable")
@@ -209,7 +209,7 @@ struct StatusView: View {
     #endif
 }
 
-/// After pairing: the person picks this device on the scanner's touch screen.
+/// After pairing: the person selects this device on the scanner's touchscreen.
 struct ChooseOnScannerView: View {
     @Environment(AppModel.self) private var model
     @State private var isConfirmingForget = false
@@ -219,10 +219,10 @@ struct ChooseOnScannerView: View {
             Spacer(minLength: 16)
             TouchPanelIllustration(deviceName: model.identity.name)
             VStack(spacing: 8) {
-                Text("Pick “\(model.identity.name)”")
+                Text("Select “\(model.identity.name)”")
                     .font(.title2.bold())
                     .multilineTextAlignment(.center)
-                Text("On the scanner’s screen, tap the round icon at the top left, then pick this \(model.deviceKind) in the list.")
+                Text("On the scanner’s screen, tap the round icon at the top left, then select this \(model.deviceKind) in the list.")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }

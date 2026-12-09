@@ -11,18 +11,18 @@ import UIKit
 /// simulator. Nothing is saved and nothing connects.
 ///
 /// Launch with `-ReviewDemo setup` (the whole setup, simulated; `-ReviewDemoPickSeconds 20` sets
-/// how long the "Pick this device" screen stays), `-ReviewDemo pick` (that screen alone),
+/// how long the "Select this device" screen stays), `-ReviewDemo pick` (that screen alone),
 /// `-ReviewDemo found`, `ready`, `pages`, `scanning`, `preview` (App Store screenshots),
 /// `-ReviewDemo settings` or
 /// `-ReviewDemo statusLabels` (every state of the toolbar's scanner status), and
 /// optionally `-ReviewDemoStep list` or `-ReviewDemoStep after` to hold the touch panel animation
 /// on one step.
 enum ReviewDemo: String {
-    /// The whole setup: the scanner shows up, tapping it "adds" this device, the "Pick this
+    /// The whole setup: the scanner shows up, tapping it "adds" this device, the "Select this
     /// device" screen plays, then the scanner is ready.
     case setup
     case pick
-    /// Setup, with the scanner already found ("Tap Your Scanner").
+    /// Setup, with the scanner already found ("Select Your Scanner").
     case found
     /// The main screen, connected, with nothing scanned yet.
     case ready
@@ -56,7 +56,7 @@ enum ReviewDemo: String {
         UserDefaults.standard.bool(forKey: "ReviewDemoAutoplay")
     }
 
-    /// How long the simulated setup waits on the "Pick this device" screen: two plays of the
+    /// How long the simulated setup waits on the "Select this device" screen: two plays of the
     /// animation by default.
     static var pickSeconds: Double {
         let seconds = UserDefaults.standard.double(forKey: "ReviewDemoPickSeconds")

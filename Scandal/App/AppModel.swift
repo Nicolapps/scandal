@@ -81,6 +81,9 @@ final class AppModel {
     static private(set) weak var current: AppModel?
 
     init() {
+        #if os(iOS)
+        Self.deviceKind = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        #endif
         if let stored = Preferences.identity {
             identity = stored
         } else {
@@ -158,13 +161,11 @@ final class AppModel {
         return name
     }
 
-    var deviceKind: String {
-        #if os(macOS)
-        return "Mac"
-        #else
-        return UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
-        #endif
-    }
+    /// "Mac", "iPhone" or "iPad", for text that names this device. Set once at launch, so that
+    /// text made outside the main actor, such as error messages, can use it too.
+    nonisolated(unsafe) private(set) static var deviceKind = "Mac"
+
+    var deviceKind: String { Self.deviceKind }
 
     var canScan: Bool {
         connection == .ready && !isScanning

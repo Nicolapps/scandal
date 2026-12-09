@@ -103,11 +103,11 @@ enum ScanSnapError: LocalizedError, Equatable {
         case .connectionLost:
             "The connection to the scanner was lost."
         case .unsupportedScanner:
-            "This scanner model isn’t supported. Scandal works with the ScanSnap iX1600 and iX1500."
+            "Scandal doesn’t work with this scanner. It works with the ScanSnap iX1600 and iX1500."
         case .protocolError(let detail):
             "The scanner sent an unexpected reply (\(detail))."
         case .notSelected:
-            "This device isn’t selected on the scanner’s touch screen."
+            "This \(AppModel.deviceKind) isn’t selected on the scanner’s touchscreen."
         case .busy:
             "The scanner is busy. If it’s connected with a USB cable, unplug the cable."
         case .rejected(let what, let status):
